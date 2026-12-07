@@ -16,10 +16,13 @@ REMOTE = "postgresql://rb:rb@db.example.com:5432/rb"
         "postgresql://rb:rb@127.0.0.1/rb",
         "postgresql://rb:rb@postgres:5432/rb",
         "postgresql:///rb",
+        "postgres://rb@[::1]:5432/rb",
+        "postgresql://rb@localhost:5432,127.0.0.1:5433/rb",
     ],
 )
 def test_local_targets_are_accepted(url: str, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv("RAGBENCH_ALLOW_DB_HOST", raising=False)
+    for name in ("RAGBENCH_ALLOW_DB_HOST", "PGHOST", "PGHOSTADDR"):
+        monkeypatch.delenv(name, raising=False)
     check_database_url(url)
 
 
@@ -29,10 +32,32 @@ def test_a_remote_database_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
         check_database_url(REMOTE)
 
 
-def test_a_remote_host_hidden_in_the_query_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize(
+    "url",
+    [
+        "postgresql://rb@localhost/rb?host=db.example.com",
+        "postgresql://rb@localhost/rb?hostaddr=203.0.113.5",
+        "postgresql://rb@localhost:5432,db.example.com:5432/rb",
+        "host=db.example.com dbname=rb",
+        "",
+    ],
+)
+def test_a_remote_or_unreadable_target_is_refused(
+    url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.delenv("RAGBENCH_ALLOW_DB_HOST", raising=False)
     with pytest.raises(DatabaseTargetRefused):
-        check_database_url("postgresql://rb@localhost/rb?host=db.example.com")
+        check_database_url(url)
+
+
+@pytest.mark.parametrize("variable", ["PGHOST", "PGHOSTADDR"])
+def test_a_remote_host_from_the_libpq_environment_is_refused(
+    variable: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("RAGBENCH_ALLOW_DB_HOST", raising=False)
+    monkeypatch.setenv(variable, "db.example.com")
+    with pytest.raises(DatabaseTargetRefused):
+        check_database_url("postgresql:///rb")
 
 
 @pytest.mark.parametrize("value", ["1", "true", "yes", "db.example"])

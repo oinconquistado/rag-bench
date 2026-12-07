@@ -60,6 +60,17 @@ def test_indexing_needs_no_llm_settings(monkeypatch: pytest.MonkeyPatch) -> None
     assert settings.embed_model == "intfloat/multilingual-e5-small"
 
 
+def test_a_copied_env_example_with_empty_values_loads_defaults(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    for name in [*ENV, "EMBED_MODEL"]:
+        monkeypatch.setenv(name, "")
+    settings = load()
+    assert settings.embed_provider == "local"
+    assert settings.database_url.startswith("postgresql://")
+    assert settings.gen_model is None
+
+
 def test_unknown_embedding_provider_is_refused(env: pytest.MonkeyPatch) -> None:
     env.setenv("EMBED_PROVIDER", "carrier-pigeon")
     with pytest.raises(ValidationError):

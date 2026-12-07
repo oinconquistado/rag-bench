@@ -4,6 +4,8 @@ version = "0.1.0"
 description = "A ruler for RAG: retrieval and answer quality measured with confidence intervals"
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "httpx2>=2.18.1",
+    "numpy>=2.5.5",
     "openai>=1.55",
     "pgvector>=0.3",
     "psycopg[binary]>=3.2",

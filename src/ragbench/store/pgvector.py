@@ -62,6 +62,13 @@ class PgVectorStore:
         scored.sort(key=lambda s: (-s.score, s.chunk.chunk_id))
         return scored
 
+    def chunk_ids(self, index: IndexConfig) -> set[str]:
+        exists = self._conn.execute("SELECT to_regclass(%s)", (index.table_name,)).fetchone()
+        if not exists or exists[0] is None:
+            return set()
+        rows = self._conn.execute(sql.SQL("SELECT id FROM {}").format(self._table(index)))
+        return {str(r[0]) for r in rows}
+
     def drop(self, index: IndexConfig) -> None:
         self._conn.execute(sql.SQL("DROP TABLE IF EXISTS {}").format(self._table(index)))
 

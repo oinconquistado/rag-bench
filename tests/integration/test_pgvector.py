@@ -32,9 +32,11 @@ def test_an_obvious_question_finds_its_article(
     assert "Art. 49" in top[0].chunk.text
 
 
+@pytest.mark.parametrize(("size", "overlap"), [(1000, 0), (500, 200)])
 def test_pgvector_agrees_with_exact_search(
-    pg: PgVectorStore, e5: CachedEmbedder, cdc: list[Document], index: IndexConfig
+    pg: PgVectorStore, e5: CachedEmbedder, cdc: list[Document], size: int, overlap: int
 ) -> None:
+    index = IndexConfig(chunk_size=size, overlap=overlap, embedding_model=e5.model_id)
     exact = MemoryStore()
     build_index(cdc, index, e5, pg)
     build_index(cdc, index, e5, exact)

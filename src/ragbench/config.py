@@ -16,7 +16,7 @@ class Settings(BaseSettings):
     The API key is a secret: never printed or dumped.
     """
 
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore", env_ignore_empty=True)
 
     llm_base_url: str | None = None
     llm_api_key: SecretStr | None = None

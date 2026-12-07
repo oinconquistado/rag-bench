@@ -1030,6 +1030,8 @@ name = "ragbench"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "httpx2" },
+    { name = "numpy" },
     { name = "openai" },
     { name = "pgvector" },
     { name = "psycopg", extra = ["binary"] },
@@ -1056,6 +1058,8 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "httpx2", specifier = ">=2.18.1" },
+    { name = "numpy", specifier = ">=2.5.5" },
     { name = "openai", specifier = ">=1.55" },
     { name = "pgvector", specifier = ">=0.3" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.2" },

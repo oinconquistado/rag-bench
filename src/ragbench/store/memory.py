@@ -27,6 +27,9 @@ class MemoryStore:
         scored.sort(key=lambda s: (-s.score, s.chunk.chunk_id))
         return scored[:top_k]
 
+    def chunk_ids(self, index: IndexConfig) -> set[str]:
+        return set(self._tables.get(index.table_name, {}))
+
     def drop(self, index: IndexConfig) -> None:
         self._tables.pop(index.table_name, None)
 

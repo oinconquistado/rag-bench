@@ -5,13 +5,11 @@ from typing import Annotated
 
 import typer
 
+from ragbench import factory
 from ragbench.chunking import FixedChunker
 from ragbench.config import IndexConfig, Settings
-from ragbench.embeddings import CachedEmbedder, Embedder, LocalE5, OpenAICompatEmbeddings
 from ragbench.ingest import load_corpus
-from ragbench.retrieval import build_index
-from ragbench.store.base import VectorStore
-from ragbench.store.pgvector import PgVectorStore
+from ragbench.retrieval import StaleIndex, build_index
 
 app = typer.Typer(no_args_is_help=True, help="rag-bench: a ruler for RAG.")
 
@@ -42,19 +40,6 @@ def ingest(
             typer.echo(f"size={size} overlap={ov}: {count} chunks")
 
 
-def base_embedder(settings: Settings) -> Embedder:
-    if settings.embed_provider == "local":
-        return LocalE5(settings.embed_model)
-    if settings.llm_base_url is None or settings.llm_api_key is None:
-        raise typer.BadParameter("EMBED_PROVIDER=openai needs LLM_BASE_URL and LLM_API_KEY")
-    key = settings.llm_api_key.get_secret_value()
-    return OpenAICompatEmbeddings(settings.llm_base_url, key, settings.embed_model)
-
-
-def open_store(settings: Settings) -> VectorStore:
-    return PgVectorStore(settings.database_url)
-
-
 @app.command()
 def index(
     chunk_size: Annotated[int, typer.Option(help="Chunk size in characters.")],
@@ -71,13 +56,16 @@ def index(
     config = IndexConfig(
         chunk_size=chunk_size, overlap=overlap, embedding_model=settings.embed_model
     )
-    store = open_store(settings)
+    store = factory.open_store(settings)
     if reset:
         if not yes:
             typer.confirm(f"Drop index {config.table_name}?", abort=True)
         store.drop(config)
-    embedder = CachedEmbedder(base_embedder(settings), cache)
-    report = build_index(load_corpus(corpus), config, embedder, store)
+    try:
+        report = build_index(load_corpus(corpus), config, factory.embedder(settings, cache), store)
+    except StaleIndex as error:
+        typer.echo(str(error), err=True)
+        raise typer.Exit(code=1) from error
     typer.echo(f"index: {config.table_name}")
     typer.echo(f"chunks: {report.chunks}")
     typer.echo(f"newly embedded: {report.embedded}")
