@@ -10,7 +10,10 @@ Decision record: `docs/adr/0002-free-tier-infrastructure.md` (decision 5: no hos
 - `GET /runs` → runs newest first (`run_id`, `created_at`, `stage`, `split`, `metrics_version`, `complete`). `GET /runs/{id}` → its `manifest` and `summary` (or `null`); an id that is not a plain name or has no manifest → 404 `run_not_found`.
 - `/site/` serves the generated report (`site/`), when built.
 - `GET /` and `POST /` (form): the playground — a question, a configuration from the grid, the answer, the passages and the judge's notes, all rendered as escaped text (Jinja2 autoescape, CSP `default-src 'none'`).
-- Failures are codes, never a provider's text: `{"error": code}` with 400 (`config_missing`), 404 (`run_not_found`), 409 (`index_missing`, `index_stale`), 502 (`llm_*`), 503 (`db_unreachable`, `db_target_refused`); invalid input is FastAPI's 422.
+- **Cross-site requests are refused:** any page open in the browser could POST to 127.0.0.1 and spend the user's key, so a non-GET request whose `Sec-Fetch-Site` is not `same-origin`/`none`, or whose `Origin` is another host, gets 403 `cross_site_refused`.
+- **One set of services for every request:** `get_services` is cached; requests run on a thread pool, so the embedding cache and the LLM client are thread-safe. A judge the provider cannot reach after a good answer becomes a code in `evaluation.errors`, the answer is kept. `overlap >= chunk_size` is a 422.
+- **Models and configurations come from `experiments/grid.yaml`** (as in a run), not from `GEN_MODEL`/`JUDGE_MODEL`, which `ragbench ask` uses. The form playground always judges: about three calls per new question.
+- Failures are codes, never a provider's text: `{"error": code}` with 400 (`config_missing`), 403 (`cross_site_refused`), 404 (`run_not_found`), 409 (`index_missing`, `index_stale`), 502 (`llm_*`), 503 (`db_unreachable`, `db_target_refused`); invalid input is FastAPI's 422.
 
 ## The static playground (Pages)
 
@@ -18,4 +21,4 @@ Decision record: `docs/adr/0002-free-tier-infrastructure.md` (decision 5: no hos
 
 ## Codespaces (`.devcontainer/devcontainer.json`)
 
-Python 3.12 image, Docker-in-Docker for the pgvector compose service, `uv sync --locked`, the non-secret Gemini settings as container env, and `LLM_API_KEY` as a Codespaces secret of the user's own (never committed). Port 8000 is forwarded for the API.
+Python 3.12 image, Docker-in-Docker for the pgvector compose service, `uv sync --locked`, the non-secret Gemini settings as container env, and `LLM_API_KEY` as a Codespaces secret of the user's own (never committed). Port 8000 is forwarded for the API, private by default: making it public lets anyone spend the key (`docs/security-backlog.md`). Not yet started in a real Codespace.

@@ -6,6 +6,7 @@ form playground renders it as escaped text.
 """
 
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
@@ -15,15 +16,17 @@ from fastapi import Depends, FastAPI, Form, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from jinja2 import Environment, PackageLoader, StrictUndefined
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
+from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
+from starlette.responses import Response
 
 from ragbench import factory
 from ragbench.config import GeneratorConfig, IndexConfig, JudgeConfig, Settings, load_grid
 from ragbench.embeddings import CachedEmbedder
 from ragbench.errors import RagbenchError
 from ragbench.generate import generate
-from ragbench.llm import LLMClient
-from ragbench.metrics.judge import Judge
+from ragbench.llm import LLMClient, LLMError
+from ragbench.metrics.judge import Judge, JudgeResult
 from ragbench.retrieval import retrieve
 from ragbench.runfiles import MANIFEST, SUMMARY, read_json
 from ragbench.store.base import VectorStore
@@ -81,6 +84,29 @@ templates = Environment(
 )
 
 
+SAME_SITE = {"same-origin", "none"}  # Sec-Fetch-Site values a foreign page cannot send
+
+
+class RefuseCrossSite(BaseHTTPMiddleware):
+    """Any page the browser has open could POST to 127.0.0.1 and spend the user's key: a
+    request a browser marks as coming from another site, or whose Origin is another host,
+    is refused before it reaches the model."""
+
+    async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
+        if request.method != "GET":
+            fetch_site = request.headers.get("sec-fetch-site")
+            origin = request.headers.get("origin")
+            foreign_origin = origin is not None and origin.split("://", 1)[
+                -1
+            ] != request.headers.get("host")
+            if (fetch_site and fetch_site not in SAME_SITE) or foreign_origin:
+                return JSONResponse({"error": "cross_site_refused"}, status_code=403)
+        return await call_next(request)
+
+
+app.add_middleware(RefuseCrossSite)
+
+
 @app.exception_handler(RagbenchError)
 def _as_code(request: Request, error: RagbenchError) -> JSONResponse:
     status = STATUS.get(error.code, 502 if error.code.startswith("llm_") else 500)
@@ -93,6 +119,20 @@ class AskRequest(BaseModel):
     overlap: int = Field(default=0, ge=0)
     top_k: int = Field(default=5, ge=1, le=20)
     evaluate: bool = False
+
+    @model_validator(mode="after")
+    def _overlap_below_size(self) -> "AskRequest":
+        if self.overlap >= self.chunk_size:
+            raise ValueError("overlap must be smaller than chunk_size")
+        return self
+
+
+def _judged(call: Callable[[], JudgeResult]) -> JudgeResult:
+    """A judge the provider could not reach is a code beside the answer, not a lost answer."""
+    try:
+        return call()
+    except LLMError as error:
+        return JudgeResult(None, error.code)
 
 
 def _ask(services: Services, ask: AskRequest) -> dict[str, Any]:
@@ -123,10 +163,8 @@ def _ask(services: Services, ask: AskRequest) -> dict[str, Any]:
     }
     if ask.evaluate and services.judge is not None:
         judge = Judge(services.llm, services.judge)
-        abstention, faithfulness = (
-            judge.abstained(answer.text),
-            judge.faithfulness(answer.text, hits),
-        )
+        abstention = _judged(lambda: judge.abstained(answer.text))
+        faithfulness = _judged(lambda: judge.faithfulness(answer.text, hits))
         body["evaluation"] = {
             "abstained": None if abstention.score is None else abstention.score == 1.0,
             "faithfulness": faithfulness.score,

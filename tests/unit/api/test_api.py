@@ -146,3 +146,62 @@ def test_the_form_playground_renders_text_not_html(tmp_path: Path) -> None:
     assert "&lt;script&gt;alert(1)&lt;/script&gt;" in answered.text
     assert "<script>alert" not in answered.text
     assert "&lt;b&gt;oi&lt;/b&gt;" in answered.text
+
+
+def test_one_shared_set_of_services_answers_concurrent_requests(tmp_path: Path) -> None:
+    from concurrent.futures import ThreadPoolExecutor
+
+    shared = services(tmp_path)  # built once, in this thread, like the cached real one
+    app.dependency_overrides[get_services] = lambda: shared
+    try:
+        client = TestClient(app)
+        questions = [f"{ASK['question']} {n}" for n in range(8)]
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            codes = list(pool.map(
+                lambda q: client.post("/ask", json={**ASK, "question": q}).status_code,
+                questions,
+            ))  # fmt: skip
+    finally:
+        app.dependency_overrides.clear()
+    assert codes == [200] * 8
+
+
+def test_a_judge_failure_keeps_the_answer(tmp_path: Path) -> None:
+    def judge_limited(request):  # type: ignore[no-untyped-def]
+        if "avaliador" in request.messages[0]["content"]:
+            return LLMError("llm_rate_limited")
+        return respond(request)
+
+    app.dependency_overrides[get_services] = lambda: services(
+        tmp_path, FakeLLM(responder=judge_limited)
+    )
+    try:
+        response = TestClient(app).post("/ask", json={**ASK, "evaluate": True})
+    finally:
+        app.dependency_overrides.clear()
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["answer"] == "Sim, conforme o trecho [1]."
+    assert body["evaluation"]["errors"]["faithfulness"] == "llm_rate_limited"
+
+
+@pytest.mark.parametrize("site", ["cross-site", "same-site"])
+def test_a_foreign_page_cannot_make_the_api_call_the_model(client: TestClient, site: str) -> None:
+    headers = {"Sec-Fetch-Site": site, "Origin": "https://evil.example"}
+    form = client.post("/", data={"question": "oi", "config": "400-0-2"}, headers=headers)
+    assert form.status_code == 403
+    assert form.json() == {"error": "cross_site_refused"}
+    plain = client.post("/ask", content=json.dumps(ASK), headers={**headers,
+                        "content-type": "text/plain"})  # fmt: skip
+    assert plain.status_code in (403, 422)
+
+
+def test_the_playground_itself_may_post(client: TestClient) -> None:
+    headers = {"Sec-Fetch-Site": "same-origin", "Origin": "http://testserver"}
+    assert client.post("/", data={"question": "oi", "config": "400-0-2"},
+                       headers=headers).status_code == 200  # fmt: skip
+
+
+def test_an_impossible_index_is_rejected(client: TestClient) -> None:
+    response = client.post("/ask", json={**ASK, "chunk_size": 100, "overlap": 100})
+    assert response.status_code == 422

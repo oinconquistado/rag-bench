@@ -6,6 +6,7 @@ ErrorCode = Literal[
     "budget_exceeded",
     "budget_reached",
     "config_missing",
+    "cross_site_refused",
     "db_target_refused",
     "db_unreachable",
     "index_missing",
