@@ -75,13 +75,16 @@
 </table>
 {% endif %}
 
-{% if comparison %}
+{% if comparison and quality_chart %}
 <h2>Divergências entre {{ comparison.first }} e {{ comparison.second }}</h2>
-{% if divergences %}
-<p class="note">Perguntas em que a qualidade das duas primeiras difere em 0,5 ou mais, ou em que uma delas teve erro. Trechos com borda azul cobrem a evidência; o texto da evidência está destacado.</p>
-{% for d in divergences %}
+{% set shown, omitted = divergences %}
+{% if shown %}
+<p class="note">Perguntas em que a qualidade das duas primeiras difere em 0,5 ou mais, ou em que uma delas teve erro, da maior diferença para a menor{% if omitted %} ({{ omitted }} outras omitidas){% endif %}. Trechos com borda azul cobrem a evidência; o texto da evidência está destacado.</p>
+{% for d in shown %}
 <details>
-  <summary><code>{{ d.question_id }}</code> · {{ d.category }}</summary>
+  <summary><code>{{ d.question_id }}</code> · {{ d.category }} · {{ d.question }}</summary>
+  <p><strong>Resposta esperada:</strong> {{ d.expected }}</p>
+  {% if d.key_points %}<ul>{% for point in d.key_points %}<li>{{ point }}</li>{% endfor %}</ul>{% endif %}
   <div class="sides">
     {% for side in d.sides %}
     <div class="side">

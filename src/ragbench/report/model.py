@@ -90,7 +90,11 @@ def _categories(answers: Mapping[str, Any]) -> list[dict[str, Any]]:
     return table
 
 
-def _divergences(results: Sequence[Mapping[str, Any]], first: str, second: str) -> list[Any]:
+def _divergences(
+    results: Sequence[Mapping[str, Any]], first: str, second: str
+) -> tuple[list[Any], int]:
+    """Questions where the first two disagree, largest gap first (an error counts as the
+    largest); at most MAX_DIVERGENCES, with how many more were left out."""
     by_question: dict[str, dict[str, Mapping[str, Any]]] = defaultdict(dict)
     for row in results:
         if row["config_id"] in (first, second):
@@ -100,10 +104,19 @@ def _divergences(results: Sequence[Mapping[str, Any]], first: str, second: str) 
         if len(pair) < 2:
             continue
         qa, qb = question_quality(pair[first]), question_quality(pair[second])
-        if qa is None or qb is None or abs(qa - qb) >= DIVERGENCE_GAP:
-            found.append({"question_id": qid, "category": pair[first]["category"],
-                          "sides": [_side(pair[first], qa), _side(pair[second], qb)]})  # fmt: skip
-    return found[:MAX_DIVERGENCES]
+        gap = 2.0 if qa is None or qb is None else abs(qa - qb)
+        if gap >= DIVERGENCE_GAP:
+            row = pair[first]
+            found.append((gap, qid, {
+                "question_id": qid,
+                "category": CATEGORY_LABELS.get(row["category"], row["category"]),
+                "question": row["question"],
+                "expected": row["expected_answer"] or "(não respondível: o bot deve se abster)",
+                "key_points": row["key_points"],
+                "sides": [_side(pair[first], qa), _side(pair[second], qb)],
+            }))  # fmt: skip
+    found.sort(key=lambda f: (-f[0], f[1]))
+    return [f[2] for f in found[:MAX_DIVERGENCES]], max(0, len(found) - MAX_DIVERGENCES)
 
 
 def segments(passage: Mapping[str, Any], evidence: Sequence[Mapping[str, Any]]) -> list[Any]:
@@ -180,7 +193,7 @@ def build_view(
         "categories": _categories(answers),
         "divergences": _divergences(results, comparison["first"], comparison["second"])
         if comparison and ranking.get("by") == "quality"
-        else [],
+        else ([], 0),
         "comparison": comparison,
         "agreement": agreement,
         "manifest": {

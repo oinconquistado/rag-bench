@@ -8,7 +8,7 @@ Decision record: `docs/adr/0009-statistics-quality-score-and-report.md`.
 - `site/summary.md`: the short version for PR comments and the README (headline, metrics table with intervals, METRICS_VERSION, commit).
 - `site/quality.svg`: the main chart alone (quality, or recall@k for a retrieval-only run).
 
-A run without `summary.json` is refused (`run_incomplete`).
+A run without `summary.json` is refused (`run_incomplete`); a run of another `METRICS_VERSION` too (`run_mismatch`).
 
 ## Code
 

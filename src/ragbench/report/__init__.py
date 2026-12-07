@@ -10,6 +10,7 @@ from pathlib import Path
 from jinja2 import Environment, PackageLoader, StrictUndefined
 
 from ragbench.errors import RagbenchError
+from ragbench.metrics import METRICS_VERSION
 from ragbench.report.model import build_view
 from ragbench.runfiles import MANIFEST, RESULTS, SUMMARY, read_json, read_rows
 
@@ -29,10 +30,17 @@ def _environment() -> Environment:
 def build_report(run_dir: Path, out_dir: Path) -> list[Path]:
     if not (run_dir / SUMMARY).exists():
         raise RagbenchError("run_incomplete", f"{run_dir} has no summary.json; resume it first")
+    summary = read_json(run_dir / SUMMARY)
+    if summary.get("metrics_version") != METRICS_VERSION:
+        raise RagbenchError(
+            "run_mismatch",
+            f"{run_dir} was measured with METRICS_VERSION {summary.get('metrics_version')}; "
+            f"this report renders version {METRICS_VERSION}",
+        )
     agreement_path = run_dir / AGREEMENT
     view = build_view(
         read_json(run_dir / MANIFEST),
-        read_json(run_dir / SUMMARY),
+        summary,
         read_rows(run_dir / RESULTS),
         read_json(agreement_path) if agreement_path.exists() else None,
     )

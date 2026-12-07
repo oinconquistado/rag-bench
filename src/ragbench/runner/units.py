@@ -74,6 +74,9 @@ def evaluate_unit(
         "split": question.split,
         "category": question.category,
         "answerable": question.answerable,
+        "question": question.question,
+        "expected_answer": question.expected_answer,
+        "key_points": question.key_points,
         "evidence": retrieval_row["evidence"],
         "retrieved": [
             {**r, "text": h.chunk.text}

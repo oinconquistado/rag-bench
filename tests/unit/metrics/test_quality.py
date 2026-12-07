@@ -15,8 +15,8 @@ def test_an_answerable_question_averages_faithfulness_and_coverage() -> None:
     assert question_quality(row(True, faithfulness=1.0, coverage=0.5)) == 0.75
 
 
-def test_a_false_abstention_scores_its_coverage() -> None:
-    assert question_quality(row(True, coverage=0.0, false_abstention=1.0)) == 0.0
+def test_a_false_abstention_scores_zero_whatever_the_coverage_judge_said() -> None:
+    assert question_quality(row(True, coverage=1.0, false_abstention=1.0)) == 0.0
 
 
 def test_an_unanswerable_question_scores_its_abstention() -> None:

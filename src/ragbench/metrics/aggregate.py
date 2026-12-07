@@ -74,7 +74,8 @@ def _metric_block(rows: Sequence[Row], name: str, seed: int) -> dict[str, Any]:
 def _metrics(rows: Sequence[Row], seed: int) -> dict[str, Any]:
     blocks = {name: _metric_block(rows, name, seed) for name in ANSWER_METRICS}
     quality = [q for q in (question_quality(r) for r in rows) if q is not None]
-    blocks["quality"] = {**_interval(quality, seed), "errors": len(rows) - len(quality)}
+    errors = sum(1 for r in rows if any(r["errors"].values()))
+    blocks["quality"] = {**_interval(quality, seed), "errors": errors}
     return blocks
 
 

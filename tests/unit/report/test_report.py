@@ -44,6 +44,7 @@ def test_a_retrieval_only_run_reports_recall(world: Path) -> None:  # noqa: F811
     html = (site / "index.html").read_text(encoding="utf-8")
     assert "Recuperação" in html
     assert "Pareto" not in html
+    assert "Divergências" not in html
     assert "Recall@k" in (site / "summary.md").read_text(encoding="utf-8")
 
 
@@ -86,6 +87,35 @@ def test_an_unfinished_run_is_refused(world: Path) -> None:  # noqa: F811
     with pytest.raises(RagbenchError) as raised:
         build_report(run_dir, world / "site")
     assert raised.value.code == "run_incomplete"
+
+
+def test_a_run_of_another_version_is_refused(world: Path) -> None:  # noqa: F811
+    run_dir = run(world)
+    summary = json.loads((run_dir / "summary.json").read_text())
+    (run_dir / "summary.json").write_text(json.dumps({**summary, "metrics_version": "2"}))
+    with pytest.raises(RagbenchError) as raised:
+        build_report(run_dir, world / "site")
+    assert raised.value.code == "run_mismatch"
+
+
+def test_divergences_show_the_question_largest_gap_first(world: Path) -> None:  # noqa: F811
+    run_dir = run(world)
+    copy = world / "copy"
+    shutil.copytree(run_dir, copy)
+    rows = read_rows(copy / "results.jsonl")
+    first = json.loads((copy / "summary.json").read_text())["ranking"]["order"][0]["config_id"]
+    for row in rows:
+        if row["config_id"] == first and row["question_id"] == "q003":  # gap 0.5
+            row["scores"].update(faithfulness=0.0, coverage=0.0)
+        if row["config_id"] == first and row["question_id"] == "q002":  # an error: largest
+            row["errors"] = {"coverage": "judge_invalid_json"}
+    (copy / "results.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    build_report(copy, world / "site")
+    html = (world / "site" / "index.html").read_text(encoding="utf-8")
+    assert "a empresa pode me expor ao ridículo na cobrança?" in html
+    assert "Resposta esperada" in html
+    assert html.index("<code>q002</code>") < html.index("<code>q003</code>")
+    assert "<code>q001</code>" not in html
 
 
 def test_evidence_is_highlighted_by_offsets() -> None:
