@@ -5,8 +5,11 @@ from typing import Annotated
 
 import typer
 
+from ragbench import factory
 from ragbench.chunking import FixedChunker
+from ragbench.config import IndexConfig, Settings
 from ragbench.ingest import load_corpus
+from ragbench.retrieval import StaleIndex, build_index
 
 app = typer.Typer(no_args_is_help=True, help="rag-bench: a ruler for RAG.")
 
@@ -35,3 +38,35 @@ def ingest(
             chunker = FixedChunker(size, ov)
             count = sum(len(chunker.chunk(d)) for d in docs)
             typer.echo(f"size={size} overlap={ov}: {count} chunks")
+
+
+@app.command()
+def index(
+    chunk_size: Annotated[int, typer.Option(help="Chunk size in characters.")],
+    overlap: Annotated[int, typer.Option(help="Overlap in characters.")],
+    corpus: Annotated[Path, typer.Option(help="Corpus folder.")] = Path("data/corpus"),
+    cache: Annotated[Path, typer.Option(help="Embedding cache.")] = Path(
+        ".cache/embeddings.sqlite"
+    ),
+    reset: Annotated[bool, typer.Option("--reset", help="Drop this index first.")] = False,
+    yes: Annotated[bool, typer.Option("--yes", help="Do not ask before --reset.")] = False,
+) -> None:
+    """Chunk, embed (cached) and store the corpus for one index configuration."""
+    settings = Settings()
+    config = IndexConfig(
+        chunk_size=chunk_size, overlap=overlap, embedding_model=settings.embed_model
+    )
+    store = factory.open_store(settings)
+    if reset:
+        if not yes:
+            typer.confirm(f"Drop index {config.table_name}?", abort=True)
+        store.drop(config)
+    try:
+        report = build_index(load_corpus(corpus), config, factory.embedder(settings, cache), store)
+    except StaleIndex as error:
+        typer.echo(str(error), err=True)
+        raise typer.Exit(code=1) from error
+    typer.echo(f"index: {config.table_name}")
+    typer.echo(f"chunks: {report.chunks}")
+    typer.echo(f"newly embedded: {report.embedded}")
+    typer.echo(f"added: {report.added}")

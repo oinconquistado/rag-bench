@@ -24,6 +24,10 @@ class Chunk:
     end: int
     text: str
 
+    @property
+    def chunk_id(self) -> str:
+        return f"{self.doc_id}:{self.start}:{self.end}"
+
 
 class FixedChunker:
     """Chunks of at most `size` characters; consecutive chunks share exactly `overlap`.
