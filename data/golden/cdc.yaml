@@ -1,0 +1,995 @@
+# Golden set do Código de Defesa do Consumidor (Lei 8.078/1990), doc `cdc`.
+# Rascunho gerado por IA: todas as perguntas estão com reviewed: false e só entram
+# na avaliação depois de revisão humana contra data/corpus/cdc.txt (SPEC §6).
+
+# ---------------------------------------------------------------- factual
+
+- id: q001
+  question: "Comprei um celular pela internet e me arrependi. Posso devolver?"
+  category: factual
+  answerable: true
+  expected_answer: >
+    Sim, quando a contratação ocorre fora do estabelecimento comercial (a lei cita
+    especialmente telefone ou domicílio), o consumidor pode desistir do contrato no
+    prazo de 7 dias, contados da assinatura ou do recebimento do produto.
+  key_points:
+    - "prazo de 7 dias para desistir"
+    - "contado da assinatura ou do recebimento do produto"
+    - "vale para contratação fora do estabelecimento comercial"
+  evidence:
+    - doc: cdc
+      quote: "O consumidor pode desistir do contrato, no prazo de 7 dias a contar de sua assinatura ou do ato de recebimento do produto ou serviço"
+  split: test
+  reviewed: false
+
+- id: q002
+  question: "Minha geladeira está com defeito e a assistência não resolveu em 30 dias. O que posso exigir?"
+  category: factual
+  answerable: true
+  expected_answer: >
+    Se o vício não for sanado no prazo máximo de trinta dias, o consumidor pode
+    exigir, à sua escolha, a substituição do produto por outro da mesma espécie, a
+    restituição imediata da quantia paga, atualizada, ou o abatimento proporcional
+    do preço.
+  key_points:
+    - "prazo máximo de 30 dias para sanar o vício"
+    - "substituição do produto por outro da mesma espécie"
+    - "restituição imediata da quantia paga"
+    - "abatimento proporcional do preço"
+  evidence:
+    - doc: cdc
+      quote: "Não sendo o vício sanado no prazo máximo de trinta dias, pode o consumidor exigir"
+  split: dev
+  reviewed: false
+
+- id: q003
+  question: "Comprei um xampu que veio com um defeito visível. Qual é o prazo para reclamar?"
+  category: factual
+  answerable: true
+  expected_answer: >
+    Para vícios aparentes ou de fácil constatação em produtos não duráveis, o direito
+    de reclamar caduca em trinta dias.
+  key_points:
+    - "prazo de 30 dias"
+    - "vale para produtos não duráveis"
+    - "vícios aparentes ou de fácil constatação"
+  evidence:
+    - doc: cdc
+      quote: "trinta dias, tratando-se de fornecimento de serviço e de produtos não duráveis"
+  split: test
+  reviewed: false
+
+- id: q004
+  question: "Reclamei do defeito com a loja dentro do prazo, mas ainda não me responderam. O prazo para reclamar continua correndo?"
+  category: factual
+  answerable: true
+  expected_answer: >
+    Não. A reclamação comprovadamente formulada pelo consumidor perante o fornecedor
+    obsta a decadência até a resposta negativa correspondente, que deve ser
+    transmitida de forma inequívoca.
+  key_points:
+    - "a reclamação comprovada ao fornecedor obsta a decadência"
+    - "vale até a resposta negativa do fornecedor"
+    - "a resposta negativa deve ser inequívoca"
+  evidence:
+    - doc: cdc
+      quote: "a reclamação comprovadamente formulada pelo consumidor perante o fornecedor de produtos e serviços até a resposta negativa correspondente"
+  split: dev
+  reviewed: false
+
+- id: q005
+  question: "Eu não comprei o produto, mas me machuquei quando o botijão do vizinho explodiu. Sou considerado consumidor para pedir indenização?"
+  category: factual
+  answerable: true
+  expected_answer: >
+    Sim. Na responsabilidade pelo fato do produto e do serviço, equiparam-se aos
+    consumidores todas as vítimas do evento, mesmo quem não comprou o produto.
+  key_points:
+    - "todas as vítimas do evento equiparam-se a consumidores"
+    - "vale para danos por fato do produto ou do serviço"
+  evidence:
+    - doc: cdc
+      quote: "Para os efeitos desta Seção, equiparam-se aos consumidores todas as vítimas do evento."
+  split: test
+  reviewed: false
+
+- id: q006
+  question: "Paguei uma cobrança indevida. Tenho direito a receber o valor de volta em dobro?"
+  category: factual
+  answerable: true
+  expected_answer: >
+    Sim. O consumidor cobrado em quantia indevida tem direito à repetição do
+    indébito por valor igual ao dobro do que pagou em excesso, com correção monetária
+    e juros legais, salvo hipótese de engano justificável.
+  key_points:
+    - "devolução em dobro do que pagou em excesso"
+    - "com correção monetária e juros legais"
+    - "exceto em caso de engano justificável"
+  evidence:
+    - doc: cdc
+      quote: "O consumidor cobrado em quantia indevida tem direito à repetição do indébito, por valor igual ao dobro do que pagou em excesso"
+  split: test
+  reviewed: false
+
+- id: q007
+  question: "Uma empresa de cobrança está me ameaçando e me expondo por causa de uma dívida atrasada. Isso é permitido?"
+  category: factual
+  answerable: true
+  expected_answer: >
+    Não. Na cobrança de débitos, o consumidor inadimplente não pode ser exposto a
+    ridículo nem submetido a qualquer tipo de constrangimento ou ameaça.
+  key_points:
+    - "não pode expor o consumidor a ridículo"
+    - "não pode haver constrangimento ou ameaça na cobrança"
+  evidence:
+    - doc: cdc
+      quote: "o consumidor inadimplente não será exposto a ridículo, nem será submetido a qualquer tipo de constrangimento ou ameaça"
+  split: dev
+  reviewed: false
+
+- id: q008
+  question: "Por quanto tempo meu nome pode ficar negativado em um cadastro de inadimplentes?"
+  category: factual
+  answerable: true
+  expected_answer: >
+    Os cadastros e dados de consumidores não podem conter informações negativas
+    referentes a período superior a cinco anos.
+  key_points:
+    - "limite de cinco anos"
+    - "para informações negativas em cadastros"
+  evidence:
+    - doc: cdc
+      quote: "não podendo conter informações negativas referentes a período superior a cinco anos"
+  split: test
+  reviewed: false
+
+- id: q009
+  question: "Que punições os órgãos de defesa do consumidor podem aplicar a uma empresa que desrespeita o Código?"
+  category: factual
+  answerable: true
+  expected_answer: >
+    As infrações ficam sujeitas a sanções administrativas como multa, apreensão e
+    inutilização do produto, suspensão de fornecimento, suspensão temporária de
+    atividade, cassação de licença, interdição, intervenção administrativa e
+    imposição de contrapropaganda, sem prejuízo das sanções civis e penais.
+  key_points:
+    - "multa"
+    - "apreensão do produto"
+    - "sem prejuízo das sanções civis e penais"
+  evidence:
+    - doc: cdc
+      quote: "às seguintes sanções administrativas, sem prejuízo das de natureza civil, penal e das definidas em normas específicas: I - multa; II - apreensão do produto;"
+  split: test
+  reviewed: false
+
+- id: q010
+  question: "Achei um erro nos meus dados em um cadastro de proteção ao crédito. O que posso exigir?"
+  category: factual
+  answerable: true
+  expected_answer: >
+    O consumidor pode exigir a imediata correção dos dados, e o arquivista tem cinco
+    dias úteis para comunicar a alteração aos eventuais destinatários das informações
+    incorretas.
+  key_points:
+    - "correção imediata dos dados"
+    - "prazo de cinco dias úteis"
+    - "comunicar a alteração a quem recebeu a informação incorreta"
+  evidence:
+    - doc: cdc
+      quote: "poderá exigir sua imediata correção, devendo o arquivista, no prazo de cinco dias úteis, comunicar a alteração"
+  split: dev
+  reviewed: false
+
+- id: q011
+  question: "Por quanto tempo vale o orçamento que a oficina me passou?"
+  category: factual
+  answerable: true
+  expected_answer: >
+    Salvo estipulação em contrário, o valor orçado tem validade de dez dias, contados
+    do recebimento do orçamento pelo consumidor.
+  key_points:
+    - "validade de dez dias"
+    - "contados do recebimento pelo consumidor"
+    - "salvo estipulação em contrário"
+  evidence:
+    - doc: cdc
+      quote: "o valor orçado terá validade pelo prazo de dez dias, contado de seu recebimento pelo consumidor"
+  split: test
+  reviewed: false
+
+- id: q012
+  question: "Chegou na minha casa um produto que eu nunca pedi e agora a empresa quer cobrar. Tenho que pagar?"
+  category: factual
+  answerable: true
+  expected_answer: >
+    Não. O produto remetido ou entregue ao consumidor sem solicitação prévia
+    equipara-se a amostra grátis, sem obrigação de pagamento.
+  key_points:
+    - "produto enviado sem solicitação equipara-se a amostra grátis"
+    - "não há obrigação de pagamento"
+  evidence:
+    - doc: cdc
+      quote: "Os serviços prestados e os produtos remetidos ou entregues ao consumidor, na hipótese prevista no inciso III, equiparam-se às amostras grátis, inexistindo obrigação de pagamento."
+  split: dev
+  reviewed: false
+
+- id: q013
+  question: "A loja só me vende o celular se eu contratar também o seguro. Isso é permitido?"
+  category: factual
+  answerable: true
+  expected_answer: >
+    Não. É prática abusiva condicionar o fornecimento de um produto ou serviço ao
+    fornecimento de outro produto ou serviço (venda casada).
+  key_points:
+    - "é prática abusiva"
+    - "não pode condicionar a venda de um produto à de outro produto ou serviço"
+  evidence:
+    - doc: cdc
+      quote: "condicionar o fornecimento de produto ou de serviço ao fornecimento de outro produto ou serviço"
+  split: test
+  reviewed: false
+
+- id: q014
+  question: "Atrasei uma parcela do financiamento. Qual é a multa máxima que podem me cobrar?"
+  category: factual
+  answerable: true
+  expected_answer: >
+    As multas de mora pelo inadimplemento não podem ser superiores a dois por cento
+    do valor da prestação.
+  key_points:
+    - "multa de mora máxima de 2%"
+    - "calculada sobre o valor da prestação"
+  evidence:
+    - doc: cdc
+      quote: "não poderão ser superiores a dois por cento do valor da prestação"
+  split: test
+  reviewed: false
+
+- id: q015
+  question: "Quero quitar meu empréstimo antes do prazo. Tenho direito a desconto nos juros?"
+  category: factual
+  answerable: true
+  expected_answer: >
+    Sim. É assegurada ao consumidor a liquidação antecipada do débito, total ou
+    parcial, com redução proporcional dos juros e demais acréscimos.
+  key_points:
+    - "direito à liquidação antecipada"
+    - "total ou parcial"
+    - "redução proporcional dos juros e acréscimos"
+  evidence:
+    - doc: cdc
+      quote: "É assegurado ao consumidor a liquidação antecipada do débito, total ou parcialmente, mediante redução proporcional dos juros e demais acréscimos."
+  split: dev
+  reviewed: false
+
+- id: q016
+  question: "O produto não veio com termo de garantia. Mesmo assim eu tenho garantia?"
+  category: factual
+  answerable: true
+  expected_answer: >
+    Sim. A garantia legal de adequação do produto ou serviço independe de termo
+    expresso, e o fornecedor não pode se exonerar dela por contrato.
+  key_points:
+    - "a garantia legal independe de termo expresso"
+    - "o fornecedor não pode excluí-la por contrato"
+  evidence:
+    - doc: cdc
+      quote: "A garantia legal de adequação do produto ou serviço independe de termo expresso, vedada a exoneração contratual do fornecedor."
+  split: test
+  reviewed: false
+
+- id: q017
+  question: "O contrato da academia diz que só a academia pode cancelar o contrato quando quiser. Essa cláusula vale?"
+  category: factual
+  answerable: true
+  expected_answer: >
+    Não. É nula de pleno direito a cláusula que autoriza o fornecedor a cancelar o
+    contrato unilateralmente sem que igual direito seja conferido ao consumidor.
+  key_points:
+    - "a cláusula é nula de pleno direito"
+    - "cancelamento unilateral só pelo fornecedor, sem igual direito ao consumidor"
+  evidence:
+    - doc: cdc
+      quote: "autorizem o fornecedor a cancelar o contrato unilateralmente, sem que igual direito seja conferido ao consumidor"
+  split: test
+  reviewed: false
+
+- id: q018
+  question: "Existe um tamanho mínimo de letra para os contratos de adesão?"
+  category: factual
+  answerable: true
+  expected_answer: >
+    Sim. Os contratos de adesão escritos devem ser redigidos em termos claros e com
+    caracteres ostensivos e legíveis, com fonte não inferior ao corpo doze.
+  key_points:
+    - "fonte não inferior ao corpo doze"
+    - "termos claros e caracteres ostensivos e legíveis"
+  evidence:
+    - doc: cdc
+      quote: "cujo tamanho da fonte não será inferior ao corpo doze, de modo a facilitar sua compreensão pelo consumidor"
+  split: test
+  reviewed: false
+
+- id: q019
+  question: "O que a lei considera superendividamento?"
+  category: factual
+  answerable: true
+  expected_answer: >
+    Superendividamento é a impossibilidade manifesta de o consumidor pessoa natural,
+    de boa-fé, pagar a totalidade de suas dívidas de consumo, exigíveis e vincendas,
+    sem comprometer seu mínimo existencial.
+  key_points:
+    - "impossibilidade manifesta de pagar todas as dívidas de consumo"
+    - "consumidor pessoa natural de boa-fé"
+    - "sem comprometer o mínimo existencial"
+  evidence:
+    - doc: cdc
+      quote: "Entende-se por superendividamento a impossibilidade manifesta de o consumidor pessoa natural, de boa-fé, pagar a totalidade de suas dívidas de consumo"
+  split: test
+  reviewed: false
+
+- id: q020
+  question: "Minha empresa comprou um computador para uso próprio. Ela também é considerada consumidora?"
+  category: factual
+  answerable: true
+  expected_answer: >
+    Pode ser. Consumidor é toda pessoa física ou jurídica que adquire ou utiliza
+    produto ou serviço como destinatário final.
+  key_points:
+    - "pessoa jurídica também pode ser consumidora"
+    - "precisa adquirir ou utilizar como destinatário final"
+  evidence:
+    - doc: cdc
+      quote: "Consumidor é toda pessoa física ou jurídica que adquire ou utiliza produto ou serviço como destinatário final."
+  split: dev
+  reviewed: false
+
+- id: q021
+  question: "Bancos e seguradoras também precisam seguir o Código de Defesa do Consumidor?"
+  category: factual
+  answerable: true
+  expected_answer: >
+    Sim. Serviço, para o CDC, é qualquer atividade fornecida no mercado de consumo
+    mediante remuneração, inclusive as de natureza bancária, financeira, de crédito e
+    securitária, salvo as decorrentes de relações trabalhistas.
+  key_points:
+    - "atividades bancárias, financeiras, de crédito e securitárias são serviços"
+    - "exceto relações de caráter trabalhista"
+  evidence:
+    - doc: cdc
+      quote: "inclusive as de natureza bancária, financeira, de crédito e securitária, salvo as decorrentes das relações de caráter trabalhista"
+  split: test
+  reviewed: false
+
+- id: q022
+  question: "Se eu processar a empresa, sou eu que tenho que provar tudo?"
+  category: factual
+  answerable: true
+  expected_answer: >
+    Não necessariamente. É direito básico do consumidor a facilitação da defesa de
+    seus direitos, inclusive com a inversão do ônus da prova a seu favor no processo
+    civil, a critério do juiz, quando a alegação for verossímil ou quando o
+    consumidor for hipossuficiente.
+  key_points:
+    - "inversão do ônus da prova a favor do consumidor"
+    - "a critério do juiz"
+    - "quando a alegação for verossímil ou o consumidor for hipossuficiente"
+  evidence:
+    - doc: cdc
+      quote: "inclusive com a inversão do ônus da prova, a seu favor, no processo civil, quando, a critério do juiz, for verossímil a alegação"
+  split: test
+  reviewed: false
+
+- id: q023
+  question: "Se um dentista fizer um tratamento errado, ele responde do mesmo jeito que uma empresa?"
+  category: factual
+  answerable: true
+  expected_answer: >
+    Não exatamente. A responsabilidade pessoal dos profissionais liberais é apurada
+    mediante a verificação de culpa.
+  key_points:
+    - "profissional liberal responde pessoalmente"
+    - "a responsabilidade depende da verificação de culpa"
+  evidence:
+    - doc: cdc
+      quote: "A responsabilidade pessoal dos profissionais liberais será apurada mediante a verificação de culpa."
+  split: test
+  reviewed: false
+
+- id: q024
+  question: "A assistência técnica pode colocar peças usadas no conserto do meu celular?"
+  category: factual
+  answerable: true
+  expected_answer: >
+    Em regra, não. Nos serviços de reparação, é implícita a obrigação do fornecedor
+    de empregar componentes de reposição originais adequados e novos, ou que mantenham
+    as especificações técnicas do fabricante.
+  key_points:
+    - "obrigação de usar componentes de reposição originais adequados e novos"
+    - "ou que mantenham as especificações técnicas do fabricante"
+  evidence:
+    - doc: cdc
+      quote: "empregar componentes de reposição originais adequados e novos, ou que mantenham as especificações técnicas do fabricante"
+  split: test
+  reviewed: false
+
+- id: q025
+  question: "A empresa que me deve fechou as portas por má administração. Ainda tenho como receber?"
+  category: factual
+  answerable: true
+  expected_answer: >
+    O juiz pode desconsiderar a personalidade jurídica da empresa, e a lei determina
+    a desconsideração também quando houver falência, insolvência, encerramento ou
+    inatividade da pessoa jurídica provocados por má administração.
+  key_points:
+    - "desconsideração da personalidade jurídica"
+    - "cabe em falência, insolvência, encerramento ou inatividade por má administração"
+  evidence:
+    - doc: cdc
+      quote: "A desconsideração também será efetivada quando houver falência, estado de insolvência, encerramento ou inatividade da pessoa jurídica provocados por má administração."
+  split: dev
+  reviewed: false
+
+- id: q026
+  question: "A loja fica em outro estado. Posso entrar com a ação na cidade onde eu moro?"
+  category: factual
+  answerable: true
+  expected_answer: >
+    Sim. Na ação de responsabilidade civil do fornecedor de produtos e serviços, a
+    ação pode ser proposta no domicílio do autor.
+  key_points:
+    - "a ação pode ser proposta no domicílio do consumidor (autor)"
+    - "vale para ação de responsabilidade civil do fornecedor"
+  evidence:
+    - doc: cdc
+      quote: "I - a ação pode ser proposta no domicílio do autor;"
+  split: test
+  reviewed: false
+
+- id: q027
+  question: "A concessionária de energia é obrigada a prestar um serviço de qualidade e sem interrupções?"
+  category: factual
+  answerable: true
+  expected_answer: >
+    Sim. Os órgãos públicos, por si ou por suas empresas, concessionárias ou
+    permissionárias, são obrigados a fornecer serviços adequados, eficientes, seguros
+    e, quanto aos essenciais, contínuos.
+  key_points:
+    - "serviços adequados, eficientes e seguros"
+    - "serviços essenciais devem ser contínuos"
+    - "vale para concessionárias e permissionárias"
+  evidence:
+    - doc: cdc
+      quote: "são obrigados a fornecer serviços adequados, eficientes, seguros e, quanto aos essenciais, contínuos"
+  split: test
+  reviewed: false
+
+- id: q028
+  question: "Contestei uma compra na fatura do cartão de crédito. A administradora pode continuar cobrando esse valor?"
+  category: factual
+  answerable: true
+  expected_answer: >
+    Não, enquanto a controvérsia não for adequadamente solucionada, desde que o
+    consumidor tenha notificado a administradora com pelo menos 10 dias de
+    antecedência do vencimento da fatura. O consumidor pode deduzir o valor em disputa
+    e pagar a parte não contestada.
+  key_points:
+    - "não pode cobrar o valor contestado enquanto a controvérsia não for solucionada"
+    - "notificação com pelo menos 10 dias antes do vencimento da fatura"
+    - "pode pagar só a parte não contestada"
+  evidence:
+    - doc: cdc
+      quote: "desde que o consumidor haja notificado a administradora do cartão com antecedência de pelo menos 10 (dez) dias contados da data de vencimento da fatura"
+  split: test
+  reviewed: false
+
+# ----------------------------------------------------------- multi_trecho
+
+- id: q029
+  question: "Comprei um curso por telefone e financiei pela própria loja. Desisti dentro de 7 dias: recebo o que já paguei e o financiamento também é cancelado?"
+  category: multi_trecho
+  answerable: true
+  expected_answer: >
+    Sim. Exercido o direito de arrependimento, os valores pagos durante o prazo de
+    reflexão devem ser devolvidos de imediato, monetariamente atualizados. E o
+    arrependimento no contrato principal implica a resolução de pleno direito do
+    contrato de crédito que lhe seja conexo.
+  key_points:
+    - "devolução imediata dos valores pagos"
+    - "com atualização monetária"
+    - "o contrato de crédito conexo é resolvido de pleno direito"
+  evidence:
+    - doc: cdc
+      quote: "os valores eventualmente pagos, a qualquer título, durante o prazo de reflexão, serão devolvidos, de imediato, monetariamente atualizados"
+    - doc: cdc
+      quote: "no contrato principal ou no contrato de crédito, implica a resolução de pleno direito do contrato que lhe seja conexo"
+  split: test
+  reviewed: false
+
+- id: q030
+  question: "A loja anunciou um preço no site, mas na hora de fechar a compra se recusou a cumprir. O que posso fazer?"
+  category: multi_trecho
+  answerable: true
+  expected_answer: >
+    A oferta suficientemente precisa obriga o fornecedor e integra o contrato. Se ele
+    recusar cumpri-la, o consumidor pode, à sua escolha, exigir o cumprimento forçado
+    nos termos da oferta, aceitar outro produto ou serviço equivalente, ou rescindir o
+    contrato com restituição do valor antecipado, atualizado, e perdas e danos.
+  key_points:
+    - "a oferta obriga o fornecedor e integra o contrato"
+    - "exigir o cumprimento forçado da oferta"
+    - "aceitar produto ou serviço equivalente"
+    - "rescindir com restituição do valor e perdas e danos"
+  evidence:
+    - doc: cdc
+      quote: "obriga o fornecedor que a fizer veicular ou dela se utilizar e integra o contrato que vier a ser celebrado"
+    - doc: cdc
+      quote: "exigir o cumprimento forçado da obrigação, nos termos da oferta, apresentação ou publicidade"
+    - doc: cdc
+      quote: "rescindir o contrato, com direito à restituição de quantia eventualmente antecipada, monetariamente atualizada, e a perdas e danos"
+  split: test
+  reviewed: false
+
+- id: q031
+  question: "Minha TV nova apresentou defeito e a loja diz para eu falar só com o fabricante. A loja não responde? E até quando posso reclamar?"
+  category: multi_trecho
+  answerable: true
+  expected_answer: >
+    A loja responde sim: os fornecedores de produtos duráveis ou não duráveis
+    respondem solidariamente pelos vícios de qualidade ou quantidade. Para vícios
+    aparentes em produtos duráveis, o prazo para reclamar é de noventa dias, contados
+    da entrega efetiva do produto.
+  key_points:
+    - "fornecedores (loja e fabricante) respondem solidariamente"
+    - "prazo de 90 dias para produtos duráveis"
+    - "contagem a partir da entrega efetiva do produto"
+  evidence:
+    - doc: cdc
+      quote: "Os fornecedores de produtos de consumo duráveis ou não duráveis respondem solidariamente pelos vícios de qualidade ou quantidade"
+    - doc: cdc
+      quote: "noventa dias, tratando-se de fornecimento de serviço e de produtos duráveis"
+    - doc: cdc
+      quote: "Inicia-se a contagem do prazo decadencial a partir da entrega efetiva do produto ou do término da execução dos serviços."
+  split: dev
+  reviewed: false
+
+- id: q032
+  question: "Meu único fogão quebrou logo depois da compra. Como é um produto essencial, preciso esperar os 30 dias de conserto ou já posso pedir a troca?"
+  category: multi_trecho
+  answerable: true
+  expected_answer: >
+    Não precisa esperar. Tratando-se de produto essencial, o consumidor pode fazer uso
+    imediato das alternativas legais, entre elas a substituição do produto por outro
+    da mesma espécie, em perfeitas condições de uso.
+  key_points:
+    - "produto essencial permite uso imediato das alternativas"
+    - "não é preciso esperar o prazo de 30 dias"
+    - "pode pedir a substituição por outro da mesma espécie"
+  evidence:
+    - doc: cdc
+      quote: "puder comprometer a qualidade ou características do produto, diminuir-lhe o valor ou se tratar de produto essencial"
+    - doc: cdc
+      quote: "a substituição do produto por outro da mesma espécie, em perfeitas condições de uso"
+  split: test
+  reviewed: false
+
+- id: q033
+  question: "Contratei um pintor e o serviço ficou malfeito. Posso exigir que ele refaça sem pagar mais? E se eu chamar outro profissional?"
+  category: multi_trecho
+  answerable: true
+  expected_answer: >
+    O fornecedor de serviços responde pelos vícios de qualidade, e o consumidor pode
+    exigir a reexecução dos serviços sem custo adicional, quando cabível. A
+    reexecução pode ser confiada a terceiros devidamente capacitados, por conta e
+    risco do fornecedor.
+  key_points:
+    - "o fornecedor responde pelos vícios de qualidade do serviço"
+    - "reexecução sem custo adicional"
+    - "reexecução por terceiros por conta e risco do fornecedor"
+  evidence:
+    - doc: cdc
+      quote: "O fornecedor de serviços responde pelos vícios de qualidade que os tornem impróprios ao consumo ou lhes diminuam o valor"
+    - doc: cdc
+      quote: "I - a reexecução dos serviços, sem custo adicional e quando cabível;"
+    - doc: cdc
+      quote: "A reexecução dos serviços poderá ser confiada a terceiros devidamente capacitados, por conta e risco do fornecedor."
+  split: test
+  reviewed: false
+
+- id: q034
+  question: "Me cobraram de novo uma conta que eu já tinha pago, paguei para evitar problema e ainda ficou informação errada sobre mim no cadastro. O que posso exigir?"
+  category: multi_trecho
+  answerable: true
+  expected_answer: >
+    O consumidor cobrado em quantia indevida tem direito à devolução do dobro do que
+    pagou em excesso, com correção monetária e juros legais, salvo engano
+    justificável. E, ao encontrar inexatidão nos seus dados e cadastros, pode exigir
+    a sua imediata correção.
+  key_points:
+    - "devolução em dobro do que pagou em excesso"
+    - "correção monetária e juros legais, salvo engano justificável"
+    - "correção imediata dos dados inexatos no cadastro"
+  evidence:
+    - doc: cdc
+      quote: "por valor igual ao dobro do que pagou em excesso, acrescido de correção monetária e juros legais, salvo hipótese de engano justificável"
+    - doc: cdc
+      quote: "O consumidor, sempre que encontrar inexatidão nos seus dados e cadastros, poderá exigir sua imediata correção"
+  split: test
+  reviewed: false
+
+- id: q035
+  question: "Tenho uma dívida bem antiga que já prescreveu. Ela ainda pode aparecer no cadastro e me atrapalhar a conseguir crédito?"
+  category: multi_trecho
+  answerable: true
+  expected_answer: >
+    Não. Consumada a prescrição da cobrança, os Sistemas de Proteção ao Crédito não
+    podem fornecer informações que impeçam ou dificultem novo acesso ao crédito. Além
+    disso, os cadastros não podem conter informações negativas referentes a período
+    superior a cinco anos.
+  key_points:
+    - "dívida prescrita não pode impedir ou dificultar novo crédito"
+    - "limite de cinco anos para informações negativas"
+  evidence:
+    - doc: cdc
+      quote: "Consumada a prescrição relativa à cobrança de débitos do consumidor, não serão fornecidas, pelos respectivos Sistemas de Proteção ao Crédito"
+    - doc: cdc
+      quote: "não podendo conter informações negativas referentes a período superior a cinco anos"
+  split: dev
+  reviewed: false
+
+- id: q036
+  question: "Vou comprar uma moto parcelada com financiamento. Que informações a loja tem que me dar antes de eu fechar?"
+  category: multi_trecho
+  answerable: true
+  expected_answer: >
+    O fornecedor deve informar prévia e adequadamente, entre outros dados, o montante
+    dos juros de mora e a taxa efetiva anual de juros, o custo efetivo total e os
+    elementos que o compõem, e o montante das prestações, com prazo de validade da
+    oferta de no mínimo 2 dias.
+  key_points:
+    - "juros de mora e taxa efetiva anual de juros"
+    - "custo efetivo total e seus elementos"
+    - "montante das prestações"
+    - "validade da oferta de no mínimo 2 dias"
+  evidence:
+    - doc: cdc
+      quote: "montante dos juros de mora e da taxa efetiva anual de juros"
+    - doc: cdc
+      quote: "o custo efetivo total e a descrição dos elementos que o compõem"
+    - doc: cdc
+      quote: "o montante das prestações e o prazo de validade da oferta, que deve ser, no mínimo, de 2 (dois) dias"
+  split: test
+  reviewed: false
+
+- id: q037
+  question: "Estou superendividado. Posso pedir na Justiça para renegociar minhas dívidas, inclusive o financiamento da minha casa?"
+  category: multi_trecho
+  answerable: true
+  expected_answer: >
+    A pedido do consumidor superendividado pessoa natural, o juiz pode instaurar
+    processo de repactuação de dívidas com audiência conciliatória, em que o
+    consumidor apresenta plano de pagamento com prazo máximo de 5 anos. Mas ficam
+    excluídas da repactuação as dívidas de crédito com garantia real, de
+    financiamentos imobiliários e de crédito rural.
+  key_points:
+    - "processo de repactuação de dívidas com audiência conciliatória"
+    - "plano de pagamento com prazo máximo de 5 anos"
+    - "financiamento imobiliário fica excluído"
+  evidence:
+    - doc: cdc
+      quote: "na qual o consumidor apresentará proposta de plano de pagamento com prazo máximo de 5 (cinco) anos"
+    - doc: cdc
+      quote: "bem como as dívidas provenientes de contratos de crédito com garantia real, de financiamentos imobiliários e de crédito rural"
+  split: test
+  reviewed: false
+
+- id: q038
+  question: "Comprei um suplemento porque o anúncio prometia um resultado que ele não entrega. Isso é propaganda enganosa? Quem tem que provar?"
+  category: multi_trecho
+  answerable: true
+  expected_answer: >
+    É enganosa a informação publicitária inteira ou parcialmente falsa, ou que, mesmo
+    por omissão, seja capaz de induzir o consumidor em erro, e essa publicidade é
+    proibida. O ônus de provar a veracidade e a correção da publicidade cabe a quem a
+    patrocina.
+  key_points:
+    - "publicidade total ou parcialmente falsa, ou que induz em erro, é enganosa"
+    - "o ônus da prova cabe a quem patrocina a publicidade"
+  evidence:
+    - doc: cdc
+      quote: "inteira ou parcialmente falsa, ou, por qualquer outro modo, mesmo por omissão, capaz de induzir em erro o consumidor"
+    - doc: cdc
+      quote: "O ônus da prova da veracidade e correção da informação ou comunicação publicitária cabe a quem as patrocina."
+  split: dev
+  reviewed: false
+
+- id: q039
+  question: "Um secador de cabelo pegou fogo na minha mão e me queimou. Quem responde pelo dano e até quando posso pedir indenização?"
+  category: multi_trecho
+  answerable: true
+  expected_answer: >
+    O fabricante, o produtor, o construtor e o importador respondem,
+    independentemente de culpa, pelos danos causados por defeitos do produto. O
+    comerciante também responde em certos casos, como quando o fabricante não puder
+    ser identificado. A pretensão à reparação prescreve em cinco anos, contados do
+    conhecimento do dano e de sua autoria.
+  key_points:
+    - "fabricante responde independentemente de culpa"
+    - "comerciante responde em certos casos"
+    - "prazo de cinco anos"
+    - "contado do conhecimento do dano e da autoria"
+  evidence:
+    - doc: cdc
+      quote: "respondem, independentemente da existência de culpa, pela reparação dos danos causados aos consumidores por defeitos decorrentes de projeto, fabricação"
+    - doc: cdc
+      quote: "O comerciante é igualmente responsável, nos termos do artigo anterior, quando"
+    - doc: cdc
+      quote: "Prescreve em cinco anos a pretensão à reparação pelos danos causados por fato do produto ou do serviço"
+  split: test
+  reviewed: false
+
+- id: q040
+  question: "A oficina consertou meu carro sem me passar orçamento e cobrou bem mais do que eu imaginava. Isso pode?"
+  category: multi_trecho
+  answerable: true
+  expected_answer: >
+    Não. Executar serviços sem orçamento prévio e autorização expressa do consumidor é
+    prática abusiva, ressalvadas práticas anteriores entre as partes. O fornecedor
+    deve entregar orçamento prévio discriminando mão de obra, materiais, condições de
+    pagamento e datas; uma vez aprovado, o orçamento obriga as partes e só pode ser
+    alterado por livre negociação.
+  key_points:
+    - "serviço sem orçamento e autorização expressa é prática abusiva"
+    - "obrigação de entregar orçamento prévio discriminado"
+    - "orçamento aprovado só muda por livre negociação"
+  evidence:
+    - doc: cdc
+      quote: "executar serviços sem a prévia elaboração de orçamento e autorização expressa do consumidor"
+    - doc: cdc
+      quote: "obrigado a entregar ao consumidor orçamento prévio discriminando o valor da mão-de-obra, dos materiais e equipamentos"
+    - doc: cdc
+      quote: "Uma vez aprovado pelo consumidor, o orçamento obriga os contraentes e somente pode ser alterado mediante livre negociação das partes."
+  split: dev
+  reviewed: false
+
+- id: q041
+  question: "A garantia de fábrica do meu celular acabou e agora apareceu um defeito escondido, de fabricação. A loja diz que não tenho mais direito a nada. Ela está certa?"
+  category: multi_trecho
+  answerable: true
+  expected_answer: >
+    Não necessariamente. A garantia contratual é complementar à legal, não a
+    substitui. E, tratando-se de vício oculto, o prazo para reclamar começa a contar
+    no momento em que o defeito fica evidenciado.
+  key_points:
+    - "a garantia contratual é complementar à garantia legal"
+    - "no vício oculto o prazo começa quando o defeito fica evidenciado"
+  evidence:
+    - doc: cdc
+      quote: "A garantia contratual é complementar à legal e será conferida mediante termo escrito."
+    - doc: cdc
+      quote: "Tratando-se de vício oculto, o prazo decadencial inicia-se no momento em que ficar evidenciado o defeito."
+  split: test
+  reviewed: false
+
+- id: q042
+  question: "Meu contrato permite que a empresa mude o preço quando quiser. Essa cláusula vale? Se for anulada, o contrato inteiro cai?"
+  category: multi_trecho
+  answerable: true
+  expected_answer: >
+    A cláusula que permite ao fornecedor variar o preço de maneira unilateral é nula
+    de pleno direito. A nulidade de uma cláusula abusiva não invalida o contrato,
+    exceto quando sua ausência, apesar dos esforços de integração, gerar ônus
+    excessivo a qualquer das partes.
+  key_points:
+    - "cláusula de variação unilateral do preço é nula de pleno direito"
+    - "a nulidade da cláusula não invalida o contrato"
+    - "exceto se a ausência da cláusula gerar ônus excessivo"
+  evidence:
+    - doc: cdc
+      quote: "São nulas de pleno direito, entre outras, as cláusulas contratuais relativas ao fornecimento de produtos e serviços que"
+    - doc: cdc
+      quote: "permitam ao fornecedor, direta ou indiretamente, variação do preço de maneira unilateral"
+    - doc: cdc
+      quote: "A nulidade de uma cláusula contratual abusiva não invalida o contrato, exceto quando de sua ausência"
+  split: test
+  reviewed: false
+
+# -------------------------------------------------------------- coloquial
+
+- id: q043
+  question: "boa tarde, minha geladeira ta na assistencia faz mais de um mes e ate agora nada!! oq eu posso exigir da loja???"
+  category: coloquial
+  variant_of: q002
+  split: dev
+  reviewed: false
+
+- id: q044
+  question: "o cara da cobrança ligou no meu serviço e falou alto na frente de todo mundo q eu sou caloteiro, to morrendo de vergonha... eles podem fazer isso??"
+  category: coloquial
+  variant_of: q007
+  split: dev
+  reviewed: false
+
+- id: q045
+  question: "chegou uma caixa de vitamina aqui em casa q eu nunca pedi e agora tao me cobrando, tenho q pagar isso msm?"
+  category: coloquial
+  variant_of: q012
+  split: dev
+  reviewed: false
+
+- id: q046
+  question: "oi queria quitar o emprestimo antes, vcs sabem se o banco tem q tirar os juros ou eu pago tudo cheio?"
+  category: coloquial
+  variant_of: q015
+  split: dev
+  reviewed: false
+
+- id: q047
+  question: "comprei uma tv tem 2 mes e ja deu pau na imagem a loja manda eu me virar com o fabricante, a loja nao tem responsabilidade nao? e ate qnd da pra reclamar"
+  category: coloquial
+  variant_of: q031
+  split: dev
+  reviewed: false
+
+- id: q048
+  question: "gente o anuncio do suplemento falava q emagrecia 10kg em um mes e nada a ver, isso eh propaganda enganosa ne? e quem tem q provar oq?"
+  category: coloquial
+  variant_of: q038
+  split: dev
+  reviewed: false
+
+- id: q049
+  question: "comprei um cel pela net anteontem e me arrependi, ainda da tempo de devolver?"
+  category: coloquial
+  variant_of: q001
+  split: test
+  reviewed: false
+
+- id: q050
+  question: "a operadora me cobrou a msm fatura 2x e eu paguei as duas sem perceber, eles tem q me devolver em dobro eh isso?"
+  category: coloquial
+  variant_of: q006
+  split: test
+  reviewed: false
+
+- id: q051
+  question: "meu nome ta sujo no serasa faz um tempao, qnt tempo isso pode ficar la??"
+  category: coloquial
+  variant_of: q008
+  split: test
+  reviewed: false
+
+- id: q052
+  question: "fui comprar celular e o vendedor falou q so vende se eu fizer o seguro junto, isso eh legal?? achei mo abuso"
+  category: coloquial
+  variant_of: q013
+  split: test
+  reviewed: false
+
+- id: q053
+  question: "atrasei a parcela do carne e vieram com uma multa absurda, qual a multa maxima q eles podem cobrar por atraso"
+  category: coloquial
+  variant_of: q014
+  split: test
+  reviewed: false
+
+- id: q054
+  question: "nao veio papel de garantia nenhum na caixa do produto, entao fiquei sem garantia?? affs"
+  category: coloquial
+  variant_of: q016
+  split: test
+  reviewed: false
+
+- id: q055
+  question: "entao, no contrato da academia ta escrito q so eles podem cancelar qnd quiserem e eu nao, pode isso"
+  category: coloquial
+  variant_of: q017
+  split: test
+  reviewed: false
+
+- id: q056
+  question: "levei meu celular pra arrumar e acho q botaram peça usada, eles podem fazer isso?"
+  category: coloquial
+  variant_of: q024
+  split: test
+  reviewed: false
+
+- id: q057
+  question: "contestei uma compra no cartao q veio errada, avisei a administradora bem antes do vencimento mas o valor continua na fatura. tenho q pagar msm assim?"
+  category: coloquial
+  variant_of: q028
+  split: test
+  reviewed: false
+
+- id: q058
+  question: "oi então é o seguinte né eu vi no site da loja a geladeira por mil e quinhentos aí fui fechar o pedido e eles falaram que o preço tava errado e que não vão vender por esse valor aí eu queria saber se eles podem fazer isso"
+  category: coloquial
+  variant_of: q030
+  split: test
+  reviewed: false
+
+- id: q059
+  question: "to devendo pra td mundo, cartao emprestimo financiamento da casa, nao consigo pagar mais nada... tem como a justiça me ajudar a renegociar tudo junto?"
+  category: coloquial
+  variant_of: q037
+  split: test
+  reviewed: false
+
+- id: q060
+  question: "o secador pegou fogo na minha mao e me queimou toda, a loja fala q a culpa eh do fabricante. quem paga isso? e tem prazo pra entrar na justiça?"
+  category: coloquial
+  variant_of: q039
+  split: test
+  reviewed: false
+
+# -------------------------------------------------------- nao_respondivel
+
+- id: q061
+  question: "Meu voo foi cancelado pela companhia aérea. Em quantos dias ela tem que me reembolsar a passagem?"
+  category: nao_respondivel
+  answerable: false
+  split: dev
+  reviewed: false
+
+- id: q062
+  question: "Meu nome foi negativado indevidamente. Quanto em reais eu tenho direito de receber de indenização por dano moral?"
+  category: nao_respondivel
+  answerable: false
+  split: dev
+  reviewed: false
+
+- id: q063
+  question: "Como faço para registrar uma reclamação contra uma empresa no site consumidor.gov.br?"
+  category: nao_respondivel
+  answerable: false
+  split: dev
+  reviewed: false
+
+- id: q064
+  question: "Caí num golpe e fiz um Pix para um golpista. Em quanto tempo o banco é obrigado a devolver o dinheiro pelo mecanismo de devolução do Pix?"
+  category: nao_respondivel
+  answerable: false
+  split: test
+  reviewed: false
+
+- id: q065
+  question: "Pedi para uma loja apagar meus dados pessoais com base na LGPD. Qual é o prazo que ela tem para atender o pedido?"
+  category: nao_respondivel
+  answerable: false
+  split: test
+  reviewed: false
+
+- id: q066
+  question: "Qual é o limite máximo de juros que o banco pode cobrar no rotativo do cartão de crédito?"
+  category: nao_respondivel
+  answerable: false
+  split: test
+  reviewed: false
+
+- id: q067
+  question: "O restaurante pode cobrar os 10% de taxa de serviço na conta? Sou obrigado a pagar?"
+  category: nao_respondivel
+  answerable: false
+  split: test
+  reviewed: false
+
+- id: q068
+  question: "Estudante tem direito a meia-entrada em show? Que documento preciso apresentar?"
+  category: nao_respondivel
+  answerable: false
+  split: test
+  reviewed: false
+
+- id: q069
+  question: "Quero cancelar minha internet antes de acabar a fidelidade de 12 meses. Qual é o valor máximo da multa que a operadora pode cobrar?"
+  category: nao_respondivel
+  answerable: false
+  split: test
+  reviewed: false
+
+- id: q070
+  question: "Meu plano de saúde aumentou muito quando fiz 59 anos. Qual é o percentual máximo de reajuste por faixa etária?"
+  category: nao_respondivel
+  answerable: false
+  split: test
+  reviewed: false
