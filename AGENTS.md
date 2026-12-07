@@ -57,7 +57,7 @@ Read the document of what you touch before the code. The specification is `docs/
 | The grid, the runner, resume, manifests, run files | `docs/system/experiments-and-runs.md` |
 | The HTML report, its charts, `summary.md` | `docs/system/reporting.md` |
 | The FastAPI app and the playground | `docs/system/api-and-playground.md` |
-| Workflows, GitHub Models, caches in CI, Pages, the gate script | `docs/system/operations.md` |
+| Workflows, the LLM secret in CI, caches in CI, Pages, the gate script | `docs/system/operations.md` |
 
 ## Task Planning
 
@@ -164,7 +164,7 @@ The product is a number people trust. These rules protect it; each one is pinned
 ## Security and Privacy
 
 - **Secrets via env only**, validated at boot by `Settings`; `.env*` is git-ignored, `.env.example` holds names and no values. A provider key is never logged, printed or written in a manifest.
-- **Workflows are least-privilege:** `permissions:` declared per job (`contents: read` by default, `models: read` only where a model is called, `pull-requests: write` only on the eval comment, `pages: write` only on deploy); third-party actions pinned by commit SHA.
+- **Workflows are least-privilege:** `permissions:` declared per job (`contents: read` by default, the `LLM_API_KEY` secret only in the steps that call a model, `pull-requests: write` only on the eval comment, `pages: write` only on deploy); third-party actions pinned by commit SHA.
 - **Corpus and model output are untrusted text.** A document may carry a prompt injection; the generator's prompt delimits it, and the report treats every corpus, question and model string as data.
 - **HTML sinks are allowlisted.** Jinja2 autoescape is on everywhere; `|safe` and `Markup` appear only in the places listed by `tests/quality/test_html_sinks.py`. The playground renders model output as text, never as HTML or Markdown-to-HTML without sanitising.
 - **Only public corpora are published.** A corpus declares `public: true|false` in `SOURCES.md`; runs of a private corpus contain its text and never reach Pages, an artifact or a PR comment.
@@ -236,7 +236,7 @@ report    →  (run files only)
 | Language | Python 3.12, `uv` (lockfile versioned) |
 | Interfaces | Typer (CLI), FastAPI + Uvicorn (API), Pydantic v2 + pydantic-settings |
 | Retrieval | sentence-transformers (`intfloat/multilingual-e5-small`), PostgreSQL 17 + pgvector (HNSW, cosine), `psycopg` 3 |
-| Models | One OpenAI-compatible client: GitHub Models, OpenAI or Ollama by `base_url` |
+| Models | One OpenAI-compatible client: Gemini API (default, ADR 0005), OpenAI or Ollama by `base_url` |
 | Report | Jinja2 (autoescape), static HTML, inline SVG charts (no JavaScript) |
 | Quality | ruff, mypy (strict), pytest, pytest-testmon, pytest-cov, hypothesis, actionlint, pip-audit |
 | Infra | Docker Compose (local pgvector); GitHub Actions (`ci`, `eval-smoke`, `eval-full`); GitHub Pages |
