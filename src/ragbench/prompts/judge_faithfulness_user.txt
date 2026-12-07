@@ -1,0 +1,8 @@
+Trechos de contexto:
+
+$context
+
+Resposta a avaliar:
+<resposta>
+$answer
+</resposta>

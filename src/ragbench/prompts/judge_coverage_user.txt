@@ -1,0 +1,7 @@
+Pontos-chave:
+$key_points
+
+Resposta a avaliar:
+<resposta>
+$answer
+</resposta>

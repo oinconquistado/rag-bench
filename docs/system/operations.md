@@ -9,10 +9,10 @@
 | T0 | guards (`tests/quality`) |
 | T1 | T0 + `ruff check`, `ruff format --check`, `mypy` (strict, `src/`), report template tests (`-m report`) |
 | T2 | T1 + affected unit tests (`pytest --testmon`) |
-| T3 | T1 + whole unit suite, integration suite (`-m integration`), eval smoke (`-m "eval and smoke"`) |
+| T3 | T1 + whole unit suite, integration suite (`-m integration`), eval smoke (`-m "eval and smoke"`), `metrics-version` (`python -m ragbench.version_check`) |
 | T4 | T3 + `actionlint`, `pip-audit` |
 
-A pytest step that collects nothing (exit code 5) is **N/A** with its reason only where that is legitimate: report templates, integration and eval smoke before they exist, and testmon finding no affected test. An empty whole unit suite is a failure. The `METRICS_VERSION` bump check joins T3 when `METRICS_VERSION` exists (SPEC Phase 5).
+A pytest step that collects nothing (exit code 5) is **N/A** with its reason only where that is legitimate: report templates, integration and eval smoke before they exist, and testmon finding no affected test. An empty whole unit suite is a failure.
 
 ## Test markers
 

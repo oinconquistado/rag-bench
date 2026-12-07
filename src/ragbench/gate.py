@@ -37,11 +37,12 @@ UNIT_AFFECTED = Step("unit-affected", _pytest("--testmon"), empty="no test affec
 UNIT_ALL = Step("unit-all", _pytest())
 INTEGRATION = Step("integration", _pytest("-m", "integration"), empty="no integration tests yet")
 EVAL_SMOKE = Step("eval-smoke", _pytest("-m", "eval and smoke"), empty="eval smoke not built yet")
+METRICS_VERSION = Step("metrics-version", ("python", "-m", "ragbench.version_check"))
 ACTIONLINT = Step("actionlint", ("actionlint",))
 PIP_AUDIT = Step("pip-audit", ("pip-audit", "--skip-editable", "--progress-spinner", "off"))
 
 _T1 = [GUARDS, RUFF_CHECK, RUFF_FORMAT, MYPY, REPORT_TEMPLATES]
-_T3 = [*_T1, UNIT_ALL, INTEGRATION, EVAL_SMOKE]
+_T3 = [*_T1, UNIT_ALL, INTEGRATION, EVAL_SMOKE, METRICS_VERSION]
 TIERS: dict[str, list[Step]] = {
     "T0": [GUARDS],
     "T1": _T1,

@@ -8,6 +8,7 @@ ErrorCode = Literal[
     "db_unreachable",
     "index_missing",
     "index_stale",
+    "judge_invalid_json",
     "llm_auth",
     "llm_bad_request",
     "llm_connection",

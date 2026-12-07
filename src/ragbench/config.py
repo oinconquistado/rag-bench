@@ -43,6 +43,17 @@ class GeneratorConfig(BaseModel):
     max_tokens: int = 512
 
 
+class JudgeConfig(BaseModel):
+    """The judge model: the grid's `judge` entry. Must differ from the generator."""
+
+    model_config = ConfigDict(frozen=True)
+
+    model: str
+    temperature: float = 0.0
+    max_tokens: int | None = None  # unset: reasoning models need room
+    json_mode: bool = True  # ask the provider for a JSON object; Pydantic validates anyway
+
+
 class IndexConfig(BaseModel):
     """What determines an index: reused across every top-k of the grid."""
 

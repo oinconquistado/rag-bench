@@ -21,9 +21,11 @@ uv run gate --tier T2         # guards, ruff, mypy, testes unitários afetados
 - Fase 2: embeddings (e5 local ou API compatível com OpenAI) com cache SQLite, pgvector (HNSW, cosseno) e store em memória, guard do banco, `ragbench index`.
 - Fase 3: recuperação, `LLMClient` único (cache, retries, códigos de erro), prompt de geração PT-BR com citações e abstenção, `ragbench ask`. Provedor: Gemini API free tier (o GitHub Models foi descontinuado em 30/07/2026).
 - Fase 4: schema do golden set, `ragbench golden validate` e `golden stats`, 70 perguntas rascunhadas (todas `reviewed: false`, aguardando revisão humana).
+- Fase 5: métricas de recuperação, juízes LLM com JSON validado e `judge_error`, detector de abstenção, `METRICS_VERSION` e o passo `metrics-version` do gate T3.
 
 ## Measurement changelog
 
+- METRICS_VERSION 1 (Fase 5): primeira versão da medição — cobertura de evidência por sobreposição ≥ 0,5, Recall@k, Hit@k, MRR, juízes de fidelidade, cobertura e abstenção (ADR 0007). Inclui tudo das fases 1–4.
 - Fase 1: normalização do texto e regras de corte do `FixedChunker` definidas (ADR 0001). Ainda sem `METRICS_VERSION` nem execuções; nenhum número muda.
 - Fase 2: modelo de embeddings padrão, prefixos do e5, busca por cosseno com HNSW (`ef_search = 400`) (ADR 0003). Sem execuções; nenhum número muda.
 - Fase 3: prompt de geração e formato dos trechos (ADR 0004); provedor e modelos Gemini (ADR 0005). Sem execuções; nenhum número muda.
