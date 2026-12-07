@@ -71,3 +71,13 @@ def test_continue_resumes_the_stopped_run_or_starts_one(world: Path) -> None:
                                          "--runs-dir", runs])  # fmt: skip
     assert first.exit_code == 0, first.output
     assert "started" in first.output
+
+
+@pytest.mark.usefixtures("wired")
+def test_index_grid_builds_every_index_of_the_grid_once(world: Path) -> None:
+    grid = str(write_grid(world))
+    first = CliRunner().invoke(cli.app, ["index-grid", grid])
+    assert first.exit_code == 0, first.output
+    assert first.output.count("index: rb_fixed_400_0_") == 1
+    again = CliRunner().invoke(cli.app, ["index-grid", grid])
+    assert "added: 0" in again.output

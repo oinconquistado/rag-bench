@@ -52,7 +52,7 @@ uv run ragbench report runs/<id>                       # abra site/index.html no
 - **Antes de rodar:** revise perguntas do golden set e marque `reviewed: true` (é uma tarefa humana), **nos dois splits**: a grade escolhe as configurações finalistas com as perguntas do `dev` e mede no `test`. Sem perguntas revisadas, `ragbench run` recusa com `golden_empty`. As 15 perguntas do smoke (`experiments/smoke.yaml`) são as primeiras a revisar: elas destravam o eval smoke.
 - **Custo antes de gastar:** toda execução com modelo diz quantas chamadas fará antes de começar. Com `--limit 10` são cerca de 160 (10 perguntas × 4 configurações × 4 chamadas), acima do teto padrão de 60: o comando recusa com `budget_exceeded` e mostra a estimativa. Para aceitar, repita com `--max-calls 160`; para gastar só a cota do dia, use `--stop-at-budget` e continue depois com `--continue`.
 - Uma pergunta avulsa: `uv run ragbench index --chunk-size 1000 --overlap 0` e depois `uv run ragbench ask "posso desistir de uma compra feita pela internet?"`.
-- API e playground: `uv run uvicorn ragbench.api:app` e abra http://127.0.0.1:8000.
+- API e playground: defina `RAGBENCH_API_TOKEN` no `.env` (sem ele, a API recusa perguntas com `access_denied`), rode `uv run uvicorn ragbench.api:app` e abra http://127.0.0.1:8000. A mesma API roda no Railway (ADR 0012), fechada pelo token.
 - Validação do juiz: `uv run ragbench run experiments/grid.yaml --split dev`, `uv run ragbench judge sample runs/<id> --n 40`, rotule a coluna `human` de `data/human_labels/pending.csv` e rode `uv run ragbench judge agreement`.
 - Codespaces: o `.devcontainer/` instala tudo; cadastre `LLM_API_KEY` como secret do Codespaces e mantenha a porta 8000 privada.
 
@@ -106,9 +106,11 @@ uv run pytest -m integration   # pgvector + e5 (docker compose up -d antes)
 - Fase 9: API local FastAPI (`POST /ask` com avaliação opcional na hora, `GET /runs`, `GET /runs/{id}`, `/site/` e um playground em formulário), playground estático `site/playground.html` publicado com o relatório e devcontainer para Codespaces.
 - Fase 10: workflows `eval-smoke` (smoke de 15 perguntas `dev` no código do PR e da `main`, com comentário no PR) e `eval-full` (grade completa retomável dia a dia, publicação no Pages só manual, com checagem de publicação e ambiente `github-pages`); `ragbench compare`, `ragbench report --for-pages`, `ragbench run --continue`. Construídos e checados estaticamente; ainda não rodaram (dependem de cobrança do GitHub, do secret `LLM_API_KEY` e do golden set revisado).
 - Fase 11: README completo (problema, como funciona, como rodar, regras da medição, limitações, próximos passos, resumo em inglês); resultados marcados como pendentes até a revisão do golden set e a primeira grade completa.
+- API hospedada no Railway (só produção), fechada por `RAGBENCH_API_TOKEN`; `ragbench index-grid` constrói os índices da grade; `Dockerfile` da API.
 
 ## Measurement changelog
 
+- METRICS_VERSION 7 (API no Railway): nenhum número muda. `Settings` ganha `RAGBENCH_API_TOKEN`, que só a API lê (ADR 0012); a versão sobe porque `config.py` é caminho de medição.
 - METRICS_VERSION 6 (Fase 10): nenhum número muda. A grade aceita uma lista explícita de perguntas (o smoke) e o manifesto registra `limit` e `corpus_public`, que decidem o que pode ser publicado (ADR 0011).
 - METRICS_VERSION 5 (Fase 9): nenhum número muda. O cache de embeddings passa a aceitar várias threads (a API atende em paralelo) e o nome da grade só aceita letras, dígitos, `_` e `-` (faz parte do id da execução). A versão sobe porque esses arquivos estão no caminho da medição.
 - METRICS_VERSION 4 (Fase 8): o manifesto registra a impressão digital dos prompts do juiz; concordância juiz × humano e kappa de Cohen por tipo de decisão, com IC 95% reamostrando perguntas (ADR 0010).

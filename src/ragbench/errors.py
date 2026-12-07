@@ -3,6 +3,7 @@
 from typing import Literal
 
 ErrorCode = Literal[
+    "access_denied",
     "budget_exceeded",
     "budget_reached",
     "config_missing",

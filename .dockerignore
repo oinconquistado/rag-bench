@@ -1,0 +1,10 @@
+# Only what the image needs; never secrets, caches, runs or local tooling.
+*
+!pyproject.toml
+!uv.lock
+!README.md
+!src/
+!data/corpus/
+!data/golden/
+!experiments/
+**/__pycache__
