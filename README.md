@@ -49,7 +49,7 @@ uv run ragbench run experiments/grid.yaml --limit 10   # estágio 2 em 10 pergun
 uv run ragbench report runs/<id>                       # abra site/index.html no navegador
 ```
 
-- **Antes de rodar:** revise perguntas do golden set e marque `reviewed: true` (é uma tarefa humana). Sem nenhuma revisada, `ragbench run` recusa com `golden_empty`.
+- **Antes de rodar:** revise perguntas do golden set e marque `reviewed: true` (é uma tarefa humana), **nos dois splits**: a grade escolhe as configurações finalistas com as perguntas do `dev` e mede no `test`. Sem perguntas revisadas, `ragbench run` recusa com `golden_empty`. As 15 perguntas do smoke (`experiments/smoke.yaml`) são as primeiras a revisar: elas destravam o eval smoke.
 - **Custo antes de gastar:** toda execução com modelo diz quantas chamadas fará antes de começar. Com `--limit 10` são cerca de 160 (10 perguntas × 4 configurações × 4 chamadas), acima do teto padrão de 60: o comando recusa com `budget_exceeded` e mostra a estimativa. Para aceitar, repita com `--max-calls 160`; para gastar só a cota do dia, use `--stop-at-budget` e continue depois com `--continue`.
 - Uma pergunta avulsa: `uv run ragbench index --chunk-size 1000 --overlap 0` e depois `uv run ragbench ask "posso desistir de uma compra feita pela internet?"`.
 - API e playground: `uv run uvicorn ragbench.api:app` e abra http://127.0.0.1:8000.
@@ -122,4 +122,8 @@ uv run pytest -m integration   # pgvector + e5 (docker compose up -d antes)
 
 ## Lessons learned
 
-_Nada ainda._
+- **Provedor por configuração, não por código.** O GitHub Models, previsto na especificação, foi descontinuado antes da primeira chamada; como o cliente é um só (compatível com OpenAI), trocar para a Gemini API foi mudar `base_url` e modelos.
+- **Um teste que passa no código antigo não testa nada.** Vários testes novos foram rodados contra o commit anterior para provar que falhavam; dois precisaram ser refeitos porque passavam pelos motivos errados.
+- **Teste a régua de ponta a ponta.** Com linhas montadas à mão, a nota de qualidade parecia certa; um teste pelo runner mostrou que um bot que se recusa a responder tudo tirava 1,00.
+- **Recurso compartilhado entre threads quebra em produção, não no teste.** O cache SQLite de embeddings funcionava em cada requisição de teste e falharia com o serviço único da API; só um teste com o mesmo objeto em várias threads mostrou isso.
+- **IDs por timestamp colidem.** Duas execuções iniciadas no mesmo segundo apontavam para a mesma pasta; agora a segunda ganha sufixo.
