@@ -49,3 +49,15 @@ def test_a_full_run_without_llm_settings_names_them(world: Path) -> None:
     )
     assert result.exit_code == 1
     assert "config_missing" in result.output
+
+
+@pytest.mark.usefixtures("wired")
+def test_the_split_can_be_chosen_and_is_recorded(world: Path) -> None:
+    result = CliRunner().invoke(
+        cli.app,
+        ["run", str(write_grid(world)), "--stage", "retrieval", "--split", "dev",
+         "--runs-dir", str(world / "runs")],
+    )  # fmt: skip
+    assert result.exit_code == 0, result.output
+    (run_dir,) = (world / "runs").iterdir()
+    assert '"split": "dev"' in (run_dir / "summary.json").read_text()

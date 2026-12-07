@@ -14,8 +14,6 @@ from ragbench.metrics import METRICS_VERSION
 from ragbench.report.model import build_view
 from ragbench.runfiles import MANIFEST, RESULTS, SUMMARY, read_json, read_rows
 
-AGREEMENT = "agreement.json"  # judge vs human (Phase 8), optional
-
 
 def _environment() -> Environment:
     return Environment(
@@ -27,7 +25,9 @@ def _environment() -> Environment:
     )
 
 
-def build_report(run_dir: Path, out_dir: Path) -> list[Path]:
+def build_report(run_dir: Path, out_dir: Path, agreement: Path | None = None) -> list[Path]:
+    """`agreement`: the judge-vs-human measurement (`ragbench judge agreement`), shown only
+    when it measured this run's judge model and judge prompts."""
     if not (run_dir / SUMMARY).exists():
         raise RagbenchError("run_incomplete", f"{run_dir} has no summary.json; resume it first")
     summary = read_json(run_dir / SUMMARY)
@@ -37,12 +37,11 @@ def build_report(run_dir: Path, out_dir: Path) -> list[Path]:
             f"{run_dir} was measured with METRICS_VERSION {summary.get('metrics_version')}; "
             f"this report renders version {METRICS_VERSION}",
         )
-    agreement_path = run_dir / AGREEMENT
     view = build_view(
         read_json(run_dir / MANIFEST),
         summary,
         read_rows(run_dir / RESULTS),
-        read_json(agreement_path) if agreement_path.exists() else None,
+        read_json(agreement) if agreement else None,
     )
     env = _environment()
     out_dir.mkdir(parents=True, exist_ok=True)

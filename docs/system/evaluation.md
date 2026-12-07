@@ -22,3 +22,11 @@ Decision record: `docs/adr/0007-metrics-and-judges.md`.
 - `metrics.quality` (ADR 0009): per question, answerable → mean of faithfulness and coverage; unanswerable → correct abstention; any error → no quality. Config quality = mean over questions.
 - `metrics.stats` (ADR 0009, pure, seeded): `bootstrap(values, seed)` → 95% percentile interval over 1000 resamples; `compare(a, b, seed)` → paired difference interval and `"venceu"` / `"empate técnico"`.
 - `summary.json` `ranking`: configs by quality (recall@k for retrieval-only runs) with intervals, and the paired comparison of the first two.
+
+## Judge reliability (`ragbench.labels`, `ragbench.metrics.agreement`, ADR 0010)
+
+1. `ragbench run experiments/grid.yaml --split dev` (paid; states its cost first).
+2. `ragbench judge sample runs/<id> --n 40 [--seed 42] [--out data/human_labels]` → `pending.csv` (blind binary items, `human` empty) and `sample.json` (judge labels, item hashes, judge model, judge prompt fingerprint). Refuses a `test` run and existing labels.
+3. A human fills `human` with `sim` / `não` (blank = pending).
+4. `ragbench judge agreement` → `agreement.json`: per kind (faithfulness claims, coverage key points, abstention) agreement and Cohen's kappa with 95% intervals resampling questions, n, questions, "sim" rates, disagreements.
+5. `ragbench report runs/<id> [--agreement data/human_labels/agreement.json]` shows it when judge model and judge prompts match the run's manifest.

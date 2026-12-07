@@ -12,6 +12,8 @@ ErrorCode = Literal[
     "golden_empty",
     "index_stale",
     "judge_invalid_json",
+    "labels_exist",
+    "labels_invalid",
     "llm_auth",
     "llm_bad_request",
     "llm_connection",
@@ -23,6 +25,7 @@ ErrorCode = Literal[
     "run_incomplete",
     "run_mismatch",
     "run_not_found",
+    "sample_test_split",
 ]
 
 
