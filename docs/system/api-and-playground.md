@@ -22,7 +22,7 @@ Decision records: `docs/adr/0002-free-tier-infrastructure.md` (decision 5: a sta
 
 ## Codespaces (`.devcontainer/devcontainer.json`)
 
-Python 3.12 image, Docker-in-Docker for the pgvector compose service, `uv sync --locked`, the non-secret Gemini settings as container env, and `LLM_API_KEY` as a Codespaces secret of the user's own (never committed). Port 8000 is forwarded for the API, private by default: making it public lets anyone spend the key (`docs/security-backlog.md`). Not yet started in a real Codespace.
+Python 3.12 image, Docker-in-Docker for the pgvector compose service, `uv sync --locked`, the non-secret Gemini settings as container env, and `LLM_API_KEY` and `RAGBENCH_API_TOKEN` as Codespaces secrets of the user's own (never committed). Port 8000 is forwarded for the API, private by default: making it public lets anyone spend the key (`docs/security-backlog.md`). Not yet started in a real Codespace.
 
 ## The hosted API (Railway)
 

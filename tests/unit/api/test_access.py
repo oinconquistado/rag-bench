@@ -68,3 +68,14 @@ def test_a_same_origin_post_behind_a_proxy_is_not_cross_site(tmp_path: Path) -> 
     page = client.post("/", data={"question": "oi", "config": "400-0-2", "token": TOKEN},
                        headers=headers)  # fmt: skip
     assert page.status_code == 200
+
+
+def test_a_token_with_accents_is_compared_not_crashed(tmp_path: Path) -> None:
+    client, backend = client_for(tmp_path, "senha-com-acentuação")
+    wrong = client.post("/", data={"question": "oi", "config": "400-0-2", "token": "é"})
+    assert wrong.status_code == 401
+    assert backend.requests == []
+    right = client.post(
+        "/", data={"question": "oi", "config": "400-0-2", "token": "senha-com-acentuação"}
+    )
+    assert right.status_code == 200
