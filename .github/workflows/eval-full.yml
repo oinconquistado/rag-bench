@@ -67,7 +67,7 @@ jobs:
           path: |
             .cache
             runs
-          key: eval-full-${{ github.run_id }}
+          key: eval-full-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: eval-full-
       - run: uv sync --locked
       - name: Run or continue the grid within the day's budget
@@ -91,7 +91,7 @@ jobs:
           path: |
             .cache
             runs
-          key: eval-full-${{ github.run_id }}
+          key: eval-full-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Is the corpus public? (only then does the state become an artifact)
         id: corpus
         if: always() && steps.run.conclusion != 'skipped'
@@ -99,7 +99,7 @@ jobs:
       - if: always() && steps.corpus.outputs.public == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: eval-full-state-${{ github.run_id }}
+          name: eval-full-state-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             runs
             .cache/llm.sqlite

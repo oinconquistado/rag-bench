@@ -8,7 +8,7 @@ Decision records: `docs/adr/0002-free-tier-infrastructure.md`, `docs/adr/0008-ru
 
 ## Running (`ragbench.runner`, `ragbench run`)
 
-`ragbench run experiments/grid.yaml [--stage full|retrieval] [--split dev|test] [--limit N] [--max-calls N] [--stop-at-budget] [--resume RUN_ID | --continue] [--runs-dir runs]`. `--continue` resumes the newest unfinished run that measures what the grid measures now (`runner.latest_resumable`), or starts one. Exit 0 complete; 3 stopped at the budget (`budget_reached`); 4 stopped by a failing provider. A grid may list `questions`: exactly those reviewed ids of `split` (the smoke, `experiments/smoke.yaml`); one missing refuses the run.
+`ragbench run experiments/grid.yaml [--stage full|retrieval] [--split dev|test] [--limit N] [--max-calls N] [--stop-at-budget] [--resume RUN_ID | --continue] [--runs-dir runs]`. `--continue` resumes the newest unfinished run that measures what the grid measures now (`runner.latest_resumable`), or starts one (after a complete grid: a new run, answered from the cache). Two runs started in the same second get a numbered suffix (`…Z-name-2`). Exit 0 complete; 3 stopped at the budget (`budget_reached`); 4 stopped by a failing provider. A grid may list `questions`: exactly those reviewed ids of `split` (the smoke, `experiments/smoke.yaml`); one missing refuses the run.
 
 1. Select the reviewed questions of `split` (first N by id with `--limit`) and of the shortlist split; none → `golden_empty`.
 2. **Stage 1** (`runner.stage1`): index once per `IndexConfig`, retrieve once per question at the largest k, score Recall@k/Hit@k/MRR per config → `retrieval.jsonl`. No model.

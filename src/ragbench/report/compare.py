@@ -37,9 +37,10 @@ def _values(rows: Sequence[Mapping[str, Any]], config: str, metric: str) -> dict
 
 def _table(summary: Mapping[str, Any]) -> list[str]:
     lines = ["| Configuração | Métrica | Valor (IC 95%) |", "|---|---|---|"]
-    for config, answers in summary["answers"].items():
+    for config, answers in summary.get("answers", {}).items():  # an older run may lack some
         for metric, label in METRIC_LABELS.items():
-            lines.append(f"| `{config}` | {label} | {interval_text(answers['metrics'][metric])} |")
+            block = answers.get("metrics", {}).get(metric)
+            lines.append(f"| `{config}` | {label} | {interval_text(block)} |")
     return lines
 
 

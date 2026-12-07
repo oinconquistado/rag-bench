@@ -86,6 +86,20 @@ def test_a_different_measurement_is_shown_side_by_side_not_compared(
     assert "empate técnico" not in text
 
 
+def test_an_older_base_without_some_metrics_is_still_shown(world: Path) -> None:  # noqa: F811
+    public(world)
+    base, head = full_run(world, "base"), full_run(world, "head")
+    summary = json.loads((base / "summary.json").read_text())
+    for answers in summary["answers"].values():
+        del answers["metrics"]["quality"]
+    (base / "summary.json").write_text(json.dumps({**summary, "metrics_version": "2"}))
+    manifest = json.loads((base / "manifest.json").read_text())
+    (base / "manifest.json").write_text(json.dumps({**manifest, "metrics_version": "2"}))
+    text = compare_runs(base, head)
+    assert "não comparáveis" in text
+    assert "| Qualidade | — |" in text
+
+
 def test_no_base_is_said_plainly(world: Path) -> None:  # noqa: F811
     public(world)
     text = compare_runs(None, full_run(world))

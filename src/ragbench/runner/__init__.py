@@ -93,14 +93,26 @@ def start_run(grid: GridConfig, deps: RunDeps, runs_dir: Path, options: RunOptio
     if options.stage == "full":
         _check_budget(grid, deps, options, len(chosen) * len(evaluated))
     now = deps.now()
-    run_id = f"{now:%Y%m%dT%H%M%SZ}-{grid.name}"
-    run_dir = runs_dir / run_id
-    run_dir.mkdir(parents=True)
+    run_dir = _new_run_dir(runs_dir, f"{now:%Y%m%dT%H%M%SZ}-{grid.name}")
+    run_id = run_dir.name
     manifest = new_manifest(grid, run_id, options.stage, evaluated, docs, chosen, estimate, now)
     manifest |= {"limit": options.limit, "corpus_public": corpus_public(grid.corpus)}
     for row in rows:
         files.append_row(run_dir / files.RETRIEVAL, row)
     return _execute(run_dir, grid, deps, options, manifest, docs, evaluated)
+
+
+def _new_run_dir(runs_dir: Path, run_id: str) -> Path:
+    """A fresh folder: a second run started in the same second gets a numbered suffix."""
+    runs_dir.mkdir(parents=True, exist_ok=True)
+    for n in range(1, 1000):
+        run_dir = runs_dir / (run_id if n == 1 else f"{run_id}-{n}")
+        try:
+            run_dir.mkdir()
+        except FileExistsError:
+            continue
+        return run_dir
+    raise RagbenchError("run_mismatch", f"too many runs named {run_id}")  # pragma: no cover
 
 
 def _budget(grid: GridConfig, options: RunOptions) -> int:
