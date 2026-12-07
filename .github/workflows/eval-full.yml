@@ -1,0 +1,135 @@
+name: eval-full
+
+# The full grid on the test split (ADR 0002, ADR 0011). Runs on main only, by hand or on an
+# opt-in daily schedule (repository variable EVAL_FULL_SCHEDULE = on). Each run spends at
+# most --max-calls, keeps the content-addressed caches and the run directory, and the
+# next one continues the newest matching stopped run. Publishing to Pages happens only
+# from a manual run with publish = true, for a complete run that passes the publish
+# check, and through the github-pages environment (add required reviewers there).
+
+on:
+  workflow_dispatch:
+    inputs:
+      max_calls:
+        description: Provider calls this run may spend
+        default: "300"
+      publish:
+        description: Publish the report to Pages if the grid completes
+        type: boolean
+        default: false
+  schedule:
+    - cron: "17 9 * * *" # after the Gemini free-tier daily reset (midnight Pacific)
+
+permissions:
+  contents: read
+
+concurrency:
+  group: eval-full
+  cancel-in-progress: false
+
+env:
+  LLM_BASE_URL: https://generativelanguage.googleapis.com/v1beta/openai/
+  EMBED_PROVIDER: local
+  DATABASE_URL: postgresql://ragbench:ragbench@localhost:5432/ragbench
+
+jobs:
+  evaluate:
+    name: full grid (resumable)
+    if: github.ref == 'refs/heads/main' && (github.event_name != 'schedule' || vars.EVAL_FULL_SCHEDULE == 'on')
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    permissions:
+      contents: read
+    outputs:
+      publish: ${{ steps.site.outputs.publish }}
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env: { POSTGRES_USER: ragbench, POSTGRES_PASSWORD: ragbench, POSTGRES_DB: ragbench }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U ragbench" --health-interval 2s --health-retries 30
+    steps:
+      - name: Require the LLM key
+        env:
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+        run: test -n "$LLM_API_KEY" || { echo "::error::the LLM_API_KEY secret is not set"; exit 1; }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/huggingface
+          key: hf-e5-small
+      - name: Restore the run state (caches and runs/)
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .cache
+            runs
+          key: eval-full-${{ github.run_id }}
+          restore-keys: eval-full-
+      - run: uv sync --locked
+      - name: Run or continue the grid within the day's budget
+        id: run
+        env:
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+          MAX_CALLS: ${{ inputs.max_calls || '300' }}
+        run: |
+          set +e
+          uv run ragbench run experiments/grid.yaml --continue --stop-at-budget --max-calls "$MAX_CALLS" | tee run.log
+          code=${PIPESTATUS[0]}
+          set -e
+          echo "run_id=$(sed -n 's/^run: //p' run.log)" >> "$GITHUB_OUTPUT"
+          echo "complete=$(grep -q '^status: completed' run.log && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          # 0: complete; 3: the budget was spent as planned (continue tomorrow); else a failure
+          [ "$code" -eq 0 ] || [ "$code" -eq 3 ]
+      - name: Save the run state, even after a failure (it holds the calls already paid)
+        if: always() && steps.run.conclusion != 'skipped'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .cache
+            runs
+          key: eval-full-${{ github.run_id }}
+      - name: Is the corpus public? (only then does the state become an artifact)
+        id: corpus
+        if: always() && steps.run.conclusion != 'skipped'
+        run: uv run python -c "from pathlib import Path; from ragbench.ingest import corpus_public; print('public=' + str(corpus_public(Path('data/corpus'))).lower())" >> "$GITHUB_OUTPUT"
+      - if: always() && steps.corpus.outputs.public == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: eval-full-state-${{ github.run_id }}
+          path: |
+            runs
+            .cache/llm.sqlite
+          retention-days: 30
+      - name: Build the site (manual runs asking to publish, complete and publishable)
+        id: site
+        if: github.event_name == 'workflow_dispatch' && inputs.publish && steps.run.outputs.complete == 'true'
+        env:
+          RUN_ID: ${{ steps.run.outputs.run_id }}
+        run: |
+          rm -rf site
+          uv run ragbench report "runs/$RUN_ID" --for-pages --out site
+          echo "publish=true" >> "$GITHUB_OUTPUT"
+      - if: steps.site.outputs.publish == 'true'
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: site
+
+  deploy:
+    name: publish to Pages
+    needs: evaluate
+    if: needs.evaluate.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

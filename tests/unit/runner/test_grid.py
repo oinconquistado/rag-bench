@@ -54,3 +54,22 @@ def test_the_experiment_file_loads() -> None:
 def test_a_grid_name_is_a_plain_run_id_part(name: str) -> None:
     with pytest.raises(ValidationError):
         GridConfig.model_validate({**GRID, "name": name})
+
+
+def test_the_smoke_is_15_dev_questions_on_one_config_within_its_budget() -> None:
+    import yaml
+
+    from ragbench.runner import CALLS_PER_UNIT
+
+    smoke = load_grid(ROOT / "experiments" / "smoke.yaml")
+    assert smoke.split == "dev"
+    assert len(smoke.run_configs()) == 1
+    assert smoke.questions is not None
+    assert len(set(smoke.questions)) == 15
+    golden = yaml.safe_load((ROOT / "data" / "golden" / "cdc.yaml").read_text(encoding="utf-8"))
+    entries = golden["questions"] if isinstance(golden, dict) else golden
+    by_id = {q["id"]: q for q in entries}
+    assert {by_id[q]["split"] for q in smoke.questions} == {"dev"}
+    assert len({by_id[q]["category"] for q in smoke.questions}) == 4
+    planned = len(smoke.questions) * CALLS_PER_UNIT
+    assert planned < smoke.limits.max_calls  # headroom for judge JSON retries

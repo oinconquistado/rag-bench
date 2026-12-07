@@ -6,6 +6,25 @@ from ragbench import gate
 from ragbench.gate import NO_TESTS_COLLECTED, Step
 
 
+@pytest.fixture(autouse=True)
+def smoke_is_ready(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(gate, "smoke_ready", lambda: None)
+    monkeypatch.delenv("CI", raising=False)
+
+
+def test_a_smoke_that_cannot_run_is_na_locally_and_a_failure_in_ci(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(gate, "smoke_ready", lambda: "no LLM_API_KEY")
+    code, ran = run_with({}, "T3")
+    assert code == 0
+    assert "eval-smoke" not in ran
+    assert "eval-smoke (no LLM_API_KEY)" in capsys.readouterr().out
+    monkeypatch.setenv("CI", "true")
+    code, _ = run_with({}, "T3")
+    assert code == 1
+
+
 def run_with(codes: dict[str, int], tier: str) -> tuple[int, list[str]]:
     ran: list[str] = []
 

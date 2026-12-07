@@ -6,6 +6,7 @@ no tests is either N/A (shown in the summary with its reason) or a failure, per 
 """
 
 import argparse
+import os
 import subprocess
 import sys
 from collections.abc import Callable
@@ -13,6 +14,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 NO_TESTS_COLLECTED = 5  # pytest's exit code when nothing was collected or selected
+ROOT = Path(__file__).resolve().parents[2]
 
 
 @dataclass(frozen=True)
@@ -20,6 +22,20 @@ class Step:
     name: str
     command: tuple[str, ...]
     empty: str | None = None  # reason shown as N/A when no tests are collected; None = fail
+    ready: Callable[[], str | None] | None = None  # a reason it cannot run: N/A here, fail in CI
+
+
+def smoke_ready() -> str | None:
+    """The eval smoke needs a key and its 15 questions reviewed by a human."""
+    from ragbench.config import Settings, load_grid
+    from ragbench.golden import evaluation_set, load_golden
+
+    if not Settings(_env_file=ROOT / ".env").llm_api_key:
+        return "no LLM_API_KEY"
+    grid = load_grid(ROOT / "experiments" / "smoke.yaml")
+    reviewed = {q.id for q in evaluation_set(load_golden(ROOT / grid.golden), grid.split)}
+    missing = set(grid.questions or []) - reviewed
+    return f"{len(missing)} smoke questions not reviewed" if missing else None
 
 
 def _pytest(*args: str) -> tuple[str, ...]:
@@ -36,7 +52,7 @@ REPORT_TEMPLATES = Step(
 UNIT_AFFECTED = Step("unit-affected", _pytest("--testmon"), empty="no test affected by the change")
 UNIT_ALL = Step("unit-all", _pytest())
 INTEGRATION = Step("integration", _pytest("-m", "integration"), empty="no integration tests yet")
-EVAL_SMOKE = Step("eval-smoke", _pytest("-m", "eval and smoke"), empty="eval smoke not built yet")
+EVAL_SMOKE = Step("eval-smoke", _pytest("-m", "eval and smoke"), ready=lambda: smoke_ready())
 METRICS_VERSION = Step("metrics-version", ("python", "-m", "ragbench.version_check"))
 ACTIONLINT = Step("actionlint", ("actionlint",))
 PIP_AUDIT = Step("pip-audit", ("pip-audit", "--skip-editable", "--progress-spinner", "off"))
@@ -54,8 +70,7 @@ TIERS: dict[str, list[Step]] = {
 
 def _subprocess_run(step: Step) -> int:
     print(f"\n=== {step.name}: {' '.join(step.command)}", flush=True)
-    root = Path(__file__).resolve().parents[2]
-    return subprocess.run(step.command, cwd=root, check=False).returncode  # noqa: S603
+    return subprocess.run(step.command, cwd=ROOT, check=False).returncode  # noqa: S603
 
 
 def run_tier(tier: str, run: Callable[[Step], int] = _subprocess_run) -> int:
@@ -63,6 +78,14 @@ def run_tier(tier: str, run: Callable[[Step], int] = _subprocess_run) -> int:
     failed: list[str] = []
     not_applicable: list[str] = []
     for step in TIERS[tier]:
+        reason = step.ready() if step.ready else None
+        if reason and os.environ.get("CI"):
+            print(f"\n=== {step.name}: cannot run in CI: {reason}", flush=True)
+            failed.append(f"{step.name} ({reason})")
+            continue
+        if reason:
+            not_applicable.append(f"{step.name} ({reason})")
+            continue
         code = run(step)
         if code == 0:
             passed.append(step.name)

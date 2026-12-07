@@ -61,3 +61,13 @@ def test_the_split_can_be_chosen_and_is_recorded(world: Path) -> None:
     assert result.exit_code == 0, result.output
     (run_dir,) = (world / "runs").iterdir()
     assert '"split": "dev"' in (run_dir / "summary.json").read_text()
+
+
+@pytest.mark.usefixtures("wired")
+def test_continue_resumes_the_stopped_run_or_starts_one(world: Path) -> None:
+    grid = str(write_grid(world))
+    runs = str(world / "runs")
+    first = CliRunner().invoke(cli.app, ["run", grid, "--stage", "retrieval", "--continue",
+                                         "--runs-dir", runs])  # fmt: skip
+    assert first.exit_code == 0, first.output
+    assert "started" in first.output

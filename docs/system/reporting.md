@@ -18,3 +18,8 @@ A run without `summary.json` is refused (`run_incomplete`); a run of another `ME
 - Boundary: never imports the runner, LLM client, store, embeddings or generator (`tests/quality/test_report_boundary.py`).
 
 Template tests carry the `report` pytest marker, which the T1 gate selects.
+
+## Publishing and the PR comparison (ADR 0011)
+
+- `ragbench report runs/<id> --for-pages` refuses (`not_publishable`, with every reason) unless the run is complete, at the current `METRICS_VERSION`, stage full, on the whole `test` split (no `--limit`, no `questions` list), of a corpus marked `public: true` (`report/publish.py`).
+- `ragbench compare runs/<pr> [--base runs/<main>] [--out comment.md]` (`report/compare.py`): paired comparison per config and metric when both runs have the same `METRICS_VERSION` and measurement hash; side-by-side tables marked "não comparáveis" otherwise; "sem base" without a base; no numbers for a private corpus.

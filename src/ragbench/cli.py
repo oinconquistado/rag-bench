@@ -12,8 +12,17 @@ from ragbench.errors import RagbenchError
 from ragbench.generate import generate
 from ragbench.ingest import load_corpus
 from ragbench.report import build_report
+from ragbench.report.compare import compare_runs
+from ragbench.report.publish import check_publishable
 from ragbench.retrieval import build_index, retrieve
-from ragbench.runner import RunDeps, RunOptions, Stage, resume_run, start_run
+from ragbench.runner import (
+    RunDeps,
+    RunOptions,
+    Stage,
+    latest_resumable,
+    resume_run,
+    start_run,
+)
 
 app = typer.Typer(
     no_args_is_help=True, help="rag-bench: a ruler for RAG.", pretty_exceptions_show_locals=False
@@ -128,6 +137,9 @@ def run(
         bool, typer.Option("--stop-at-budget", help="Spend up to the budget, then stop.")
     ] = False,
     runs_dir: Annotated[Path, typer.Option(help="Where runs are written.")] = Path("runs"),
+    continue_latest: Annotated[
+        bool, typer.Option("--continue", help="Resume the newest matching stopped run, if any.")
+    ] = False,
 ) -> None:
     """Run the grid: retrieval for every config, then generation and judging (resumable)."""
     settings = Settings()
@@ -142,10 +154,15 @@ def run(
             provider=settings.llm_base_url or "none",
         )
         options = RunOptions(stage, limit, max_calls, stop_at_budget)
-        if resume:
-            outcome = resume_run(runs_dir / resume, grid, deps, options)
+        target = runs_dir / resume if resume else None
+        if continue_latest and target is None:
+            target = latest_resumable(runs_dir, grid)
+        if target is not None:
+            outcome = resume_run(target, grid, deps, options)
+            typer.echo(f"continued: {outcome.run_dir.name}")
         else:
             outcome = start_run(grid, deps, runs_dir, options)
+            typer.echo(f"started: {outcome.run_dir.name}")
     except RagbenchError as error:
         fail(error)
     typer.echo(f"run: {outcome.run_dir.name}")
@@ -154,7 +171,8 @@ def run(
     if outcome.status == "stopped":
         again = f" --split {split}" if split else ""
         typer.echo(f"resume with: ragbench run {grid_file}{again} --resume {outcome.run_dir.name}")
-        raise typer.Exit(code=3)
+        # 3: the budget was spent as planned (a daily job succeeds); 4: the provider failed
+        raise typer.Exit(code=3 if outcome.code == "budget_reached" else 4)
 
 
 @app.command()
@@ -164,11 +182,29 @@ def report(
     agreement: Annotated[
         Path, typer.Option(help="Judge agreement (ragbench judge agreement), if measured.")
     ] = Path("data/human_labels/agreement.json"),
+    for_pages: Annotated[
+        bool, typer.Option("--for-pages", help="Refuse unless the run may be published.")
+    ] = False,
 ) -> None:
     """Build the static report (index.html, summary.md, quality.svg) from a run's files."""
     try:
+        if for_pages:
+            check_publishable(run_dir)
         written = build_report(run_dir, out, agreement if agreement.exists() else None)
     except RagbenchError as error:
         fail(error)
     for path in written:
         typer.echo(f"wrote {path}")
+
+
+@app.command(name="compare")
+def compare_command(
+    head: Annotated[Path, typer.Argument(help="The PR's run.")],
+    base: Annotated[Path | None, typer.Option(help="main's run, if there is one.")] = None,
+    out: Annotated[Path | None, typer.Option(help="Write the markdown here.")] = None,
+) -> None:
+    """The eval smoke's PR comment: head against base, compared only when comparable."""
+    text = compare_runs(base, head)
+    if out:
+        out.write_text(text, encoding="utf-8")
+    typer.echo(text)

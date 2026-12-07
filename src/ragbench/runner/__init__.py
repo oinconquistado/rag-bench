@@ -13,7 +13,7 @@ from ragbench.config import GridConfig
 from ragbench.embeddings import CachedEmbedder
 from ragbench.errors import ErrorCode, RagbenchError
 from ragbench.golden import Question, evaluation_set, load_golden
-from ragbench.ingest import Document, load_corpus
+from ragbench.ingest import Document, corpus_public, load_corpus
 from ragbench.llm import LLMClient
 from ragbench.metrics import METRICS_VERSION
 from ragbench.metrics.aggregate import (
@@ -63,7 +63,13 @@ class RunOutcome:
 def _select(grid: GridConfig, limit: int | None) -> tuple[list[Question], list[Question]]:
     """(questions evaluated, questions retrieved in stage 1 = those + the shortlist split)."""
     golden = load_golden(grid.golden)
-    evaluated = sorted(evaluation_set(golden, grid.split), key=lambda q: q.id)[:limit]
+    available = sorted(evaluation_set(golden, grid.split), key=lambda q: q.id)
+    if grid.questions is not None:  # an explicit list: every id must be there, or refuse
+        missing = sorted(set(grid.questions) - {q.id for q in available})
+        if missing:
+            raise RagbenchError("golden_empty", f"not reviewed in {grid.split!r}: {missing}")
+        available = [q for q in available if q.id in set(grid.questions)]
+    evaluated = available[:limit]
     if not evaluated:
         raise RagbenchError("golden_empty", f"no reviewed question in split {grid.split!r}")
     extra: list[Question] = []
@@ -91,6 +97,7 @@ def start_run(grid: GridConfig, deps: RunDeps, runs_dir: Path, options: RunOptio
     run_dir = runs_dir / run_id
     run_dir.mkdir(parents=True)
     manifest = new_manifest(grid, run_id, options.stage, evaluated, docs, chosen, estimate, now)
+    manifest |= {"limit": options.limit, "corpus_public": corpus_public(grid.corpus)}
     for row in rows:
         files.append_row(run_dir / files.RETRIEVAL, row)
     return _execute(run_dir, grid, deps, options, manifest, docs, evaluated)
@@ -121,21 +128,41 @@ def _pending(
     return [(c, q) for c in manifest["shortlist"] for q in evaluated if (c, q.id) not in done]
 
 
-def resume_run(run_dir: Path, grid: GridConfig, deps: RunDeps, options: RunOptions) -> RunOutcome:
-    if not (run_dir / files.MANIFEST).exists():
-        raise RagbenchError("run_not_found", str(run_dir))
+def _matching(
+    run_dir: Path, grid: GridConfig
+) -> tuple[dict[str, Any], dict[str, Document], list[Question]] | None:
+    """The run's manifest, corpus and questions, if it measures what `grid` measures now."""
     manifest = files.read_json(run_dir / files.MANIFEST)
+    if manifest["metrics_version"] != METRICS_VERSION or manifest["grid_hash"] != grid.grid_hash():
+        return None
     docs = _docs(grid)
     by_id = {q.id: q for q in load_golden(grid.golden)}
     evaluated = [by_id[qid] for qid in manifest["question_ids"] if qid in by_id]
-    if (
-        manifest["metrics_version"] != METRICS_VERSION
-        or manifest["grid_hash"] != grid.grid_hash()
-        or len(evaluated) != len(manifest["question_ids"])
-        or manifest["measurement_hash"] != measurement_hash(grid, evaluated, docs)
-    ):
+    if len(evaluated) != len(manifest["question_ids"]):
+        return None
+    if manifest["measurement_hash"] != measurement_hash(grid, evaluated, docs):
+        return None
+    return manifest, docs, evaluated
+
+
+def latest_resumable(runs_dir: Path, grid: GridConfig) -> Path | None:
+    """The newest unfinished run that measures what `grid` measures now, for a scheduled
+    job to continue; a run left behind by a changed grid or ruler is not it."""
+    for manifest in sorted(runs_dir.glob(f"*/{files.MANIFEST}"), reverse=True):
+        run_dir = manifest.parent
+        if not (run_dir / files.SUMMARY).exists() and _matching(run_dir, grid) is not None:
+            return run_dir
+    return None
+
+
+def resume_run(run_dir: Path, grid: GridConfig, deps: RunDeps, options: RunOptions) -> RunOutcome:
+    if not (run_dir / files.MANIFEST).exists():
+        raise RagbenchError("run_not_found", str(run_dir))
+    matching = _matching(run_dir, grid)
+    if matching is None:
         raise RagbenchError("run_mismatch", "the grid, golden set, corpus, prompts or "
                             "METRICS_VERSION changed since this run started")  # fmt: skip
+    manifest, docs, evaluated = matching
     stage: Stage = manifest["stage"]
     if stage == "full":
         _check_budget(grid, deps, options, len(_pending(run_dir, manifest, evaluated)))
