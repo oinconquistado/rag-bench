@@ -54,7 +54,7 @@ uv run ragbench report runs/<id>                       # abra site/index.html no
 - Uma pergunta avulsa: `uv run ragbench index --chunk-size 1000 --overlap 0` e depois `uv run ragbench ask "posso desistir de uma compra feita pela internet?"`.
 - API e playground: defina `RAGBENCH_API_TOKEN` no `.env` (sem ele, a API recusa perguntas com `access_denied`), rode `uv run uvicorn ragbench.api:app` e abra http://127.0.0.1:8000. A mesma API roda no Railway (ADR 0012), fechada pelo token.
 - Validação do juiz: `uv run ragbench run experiments/grid.yaml --split dev`, `uv run ragbench judge sample runs/<id> --n 40`, rotule a coluna `human` de `data/human_labels/pending.csv` e rode `uv run ragbench judge agreement`.
-- Codespaces: o `.devcontainer/` instala tudo; cadastre `LLM_API_KEY` como secret do Codespaces e mantenha a porta 8000 privada.
+- Codespaces: o `.devcontainer/` instala tudo; cadastre `LLM_API_KEY` e `RAGBENCH_API_TOKEN` como secrets do Codespaces e mantenha a porta 8000 privada.
 
 ## Regras da medição
 

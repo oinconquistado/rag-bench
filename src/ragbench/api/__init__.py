@@ -134,7 +134,11 @@ class AskRequest(BaseModel):
 def _authorize(services: Services, presented: str | None) -> None:
     """Closed by default: a request reaches the model only with the configured token."""
     expected = services.api_token.get_secret_value() if services.api_token else ""
-    if not expected or not presented or not hmac.compare_digest(presented, expected):
+    if (
+        not expected
+        or not presented
+        or not hmac.compare_digest(presented.encode(), expected.encode())
+    ):
         raise RagbenchError("access_denied")
 
 

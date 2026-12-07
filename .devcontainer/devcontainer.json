@@ -13,6 +13,9 @@
   "secrets": {
     "LLM_API_KEY": {
       "description": "Your own Gemini API key (free tier, aistudio.google.com). Never committed."
+    },
+    "RAGBENCH_API_TOKEN": {
+      "description": "A long random token of your own; the playground and POST /ask answer only with it."
     }
   },
   "postCreateCommand": "pipx install uv && uv sync --locked && docker compose up -d --wait",
