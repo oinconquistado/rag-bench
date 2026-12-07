@@ -153,6 +153,38 @@ def _side(row: Mapping[str, Any], quality: float | None) -> dict[str, Any]:
     }
 
 
+JUDGE_KINDS = {"faithfulness": "Fidelidade (por afirmação)", "coverage": "Cobertura (por item)",
+               "abstention": "Abstenção"}  # fmt: skip
+
+
+def _judge_reliability(
+    agreement: Mapping[str, Any] | None, manifest: Mapping[str, Any]
+) -> dict[str, Any] | None:
+    """Per kind, never pooled: kinds differ in balance (abstention is mostly "não")."""
+    if agreement is None:
+        return None
+    same = (agreement["judge_model"] == manifest["models"]["judge"]
+            and agreement["judge_prompts"] == manifest.get("judge_prompts"))  # fmt: skip
+    rows = [
+        {
+            "kind": JUDGE_KINDS[kind],
+            "agreement": interval_text(block["agreement"]),
+            "kappa": interval_text(block["kappa"]),
+            "n": block["n"],
+            "groups": block["groups"],
+            "balance": f"{fmt(block['judge_yes'] * 100, 0)}% / {fmt(block['human_yes'] * 100, 0)}%",
+        }
+        for kind, block in agreement["kinds"].items()
+    ]
+    return {
+        "same_judge": same,
+        "model": agreement["judge_model"],
+        "rows": rows,
+        "pending": agreement["pending"],
+        "disagreements": len(agreement["disagreements"]),
+    }
+
+
 def build_view(
     manifest: Mapping[str, Any],
     summary: Mapping[str, Any],
@@ -195,7 +227,7 @@ def build_view(
         if comparison and ranking.get("by") == "quality"
         else ([], 0),
         "comparison": comparison,
-        "agreement": agreement,
+        "judge": _judge_reliability(agreement, manifest),
         "manifest": {
             "metrics_version": manifest["metrics_version"],
             "models": manifest["models"],

@@ -5,9 +5,9 @@ from typing import Annotated, NoReturn
 
 import typer
 
-from ragbench import factory, golden_cli
+from ragbench import factory, golden_cli, judge_cli
 from ragbench.chunking import FixedChunker
-from ragbench.config import GeneratorConfig, IndexConfig, Settings, load_grid
+from ragbench.config import GeneratorConfig, IndexConfig, Settings, Split, load_grid
 from ragbench.errors import RagbenchError
 from ragbench.generate import generate
 from ragbench.ingest import load_corpus
@@ -20,6 +20,7 @@ app = typer.Typer(
 )
 
 app.add_typer(golden_cli.app, name="golden")
+app.add_typer(judge_cli.app, name="judge")
 
 
 def fail(error: RagbenchError) -> NoReturn:
@@ -118,6 +119,9 @@ def run(
     grid_file: Annotated[Path, typer.Argument(help="Grid YAML, e.g. experiments/grid.yaml.")],
     stage: Annotated[Stage, typer.Option(help="retrieval: stage 1 only, no model.")] = "full",
     limit: Annotated[int | None, typer.Option(help="Evaluate only the first N questions.")] = None,
+    split: Annotated[
+        Split | None, typer.Option(help="Evaluate this split (default: grid).")
+    ] = None,
     resume: Annotated[str | None, typer.Option(help="Run id to continue.")] = None,
     max_calls: Annotated[int | None, typer.Option(help="Call budget (default: grid).")] = None,
     stop_at_budget: Annotated[
@@ -129,6 +133,8 @@ def run(
     settings = Settings()
     try:
         grid = load_grid(grid_file)
+        if split:  # part of the grid, hence of its hash: a resume must repeat it
+            grid = grid.model_copy(update={"split": split})
         deps = RunDeps(
             embedder=factory.embedder(settings, spec=grid.embedding),
             store=factory.open_store(settings),
@@ -146,7 +152,8 @@ def run(
     typer.echo(f"status: {outcome.status}" + (f" ({outcome.code})" if outcome.code else ""))
     typer.echo(f"units: {outcome.units_done}/{outcome.units_total}, calls: {outcome.calls}")
     if outcome.status == "stopped":
-        typer.echo(f"resume with: ragbench run {grid_file} --resume {outcome.run_dir.name}")
+        again = f" --split {split}" if split else ""
+        typer.echo(f"resume with: ragbench run {grid_file}{again} --resume {outcome.run_dir.name}")
         raise typer.Exit(code=3)
 
 
@@ -154,10 +161,13 @@ def run(
 def report(
     run_dir: Annotated[Path, typer.Argument(help="A completed run, e.g. runs/<id>.")],
     out: Annotated[Path, typer.Option(help="Where the site is written.")] = Path("site"),
+    agreement: Annotated[
+        Path, typer.Option(help="Judge agreement (ragbench judge agreement), if measured.")
+    ] = Path("data/human_labels/agreement.json"),
 ) -> None:
     """Build the static report (index.html, summary.md, quality.svg) from a run's files."""
     try:
-        written = build_report(run_dir, out)
+        written = build_report(run_dir, out, agreement if agreement.exists() else None)
     except RagbenchError as error:
         fail(error)
     for path in written:

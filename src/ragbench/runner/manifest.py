@@ -91,6 +91,7 @@ def new_manifest(
         "question_ids": [q.id for q in questions],
         "shortlist": list(shortlist),
         "estimated_calls": estimated_calls,
+        "judge_prompts": prompts.fingerprint("judge_"),
         "models": {
             "generator": grid.generator.model,
             "judge": grid.judge.model,

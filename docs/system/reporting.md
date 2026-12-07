@@ -2,7 +2,7 @@
 
 Decision record: `docs/adr/0009-statistics-quality-score-and-report.md`.
 
-`ragbench report runs/<id> [--out site]` (`ragbench.report.build_report`) reads `manifest.json`, `summary.json`, `results.jsonl` and an optional `agreement.json` (Phase 8) and writes:
+`ragbench report runs/<id> [--out site] [--agreement data/human_labels/agreement.json]` (`ragbench.report.build_report`) reads `manifest.json`, `summary.json`, `results.jsonl` and, when present, the judge agreement (ADR 0010; shown only for the same judge model and judge prompts) and writes:
 
 - `site/index.html`: static, no JavaScript, CSP `default-src 'none'`, opens from a local file. Sections: summary (winner or "empate técnico" with the paired interval; >5% error warning), quality per config with 95% error bars and a metrics table, retrieval recall@k per config, Pareto quality × generation cost, quality per category, divergences between the first two (answers, passages, evidence highlighted), judge reliability, manifest.
 - `site/summary.md`: the short version for PR comments and the README (headline, metrics table with intervals, METRICS_VERSION, commit).

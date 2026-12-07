@@ -127,3 +127,35 @@ def test_evidence_is_highlighted_by_offsets() -> None:
     assert segments(passage, evidence) == [("abcde", False), ("fghij", True), ("klmnopqrst", False)]
     whole = [{"doc": "cdc", "start": 90, "end": 130}]
     assert segments(passage, whole) == [("abcdefghijklmnopqrst", True)]
+
+
+def _agreement(world: Path, judge_model: str, prompts: str) -> Path:  # noqa: F811
+    block = {"n": 30, "groups": 10, "judge_yes": 0.6, "human_yes": 0.5,
+             "agreement": {"mean": 0.9, "low": 0.8, "high": 1.0},
+             "kappa": {"mean": 0.79, "low": 0.55, "high": 1.0}}  # fmt: skip
+    path = world / "agreement.json"
+    measured = {"run_id": "x", "judge_model": judge_model, "judge_prompts": prompts,
+                "labelled": 30, "pending": 2, "kinds": {"faithfulness": block},
+                "disagreements": []}  # fmt: skip
+    path.write_text(json.dumps(measured))
+    return path
+
+
+def test_the_judge_reliability_of_the_same_judge(world: Path) -> None:  # noqa: F811
+    run_dir = run(world)
+    manifest = json.loads((run_dir / "manifest.json").read_text())
+    agreement = _agreement(world, manifest["models"]["judge"], manifest["judge_prompts"])
+    build_report(run_dir, world / "site", agreement)
+    html = (world / "site" / "index.html").read_text(encoding="utf-8")
+    assert "0,90 [0,80; 1,00]" in html
+    assert "0,79 [0,55; 1,00]" in html
+    assert "60% / 50%" in html
+
+
+def test_another_judges_reliability_is_not_shown(world: Path) -> None:  # noqa: F811
+    run_dir = run(world)
+    manifest = json.loads((run_dir / "manifest.json").read_text())
+    build_report(run_dir, world / "site", _agreement(world, manifest["models"]["judge"], "old"))
+    html = (world / "site" / "index.html").read_text(encoding="utf-8")
+    assert "outro juiz" in html
+    assert "0,79" not in html

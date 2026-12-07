@@ -105,8 +105,17 @@
 {% endif %}
 
 <h2>Confiabilidade do juiz</h2>
-{% if agreement %}
-<p>O juiz concorda com a avaliação humana em {{ agreement.percent }} dos casos (κ = {{ agreement.kappa }}, {{ agreement.n }} amostras).</p>
+{% if judge and judge.same_judge %}
+<p class="note">Concordância entre o juiz e rótulos humanos cegos, por tipo de decisão, com IC 95% por bootstrap sobre as perguntas. A coluna "sim" mostra a proporção de "sim" do juiz e do humano: com classes desequilibradas, o kappa é instável.</p>
+<table>
+  <tr><th>Decisão</th><th>Concordância</th><th>κ de Cohen</th><th>Itens (perguntas)</th><th>"sim" juiz / humano</th></tr>
+  {% for row in judge.rows %}
+  <tr><td>{{ row.kind }}</td><td>{{ row.agreement }}</td><td>{{ row.kappa }}</td><td>{{ row.n }} ({{ row.groups }})</td><td>{{ row.balance }}</td></tr>
+  {% endfor %}
+</table>
+<p class="note">{{ judge.disagreements }} discordâncias{% if judge.pending %}; {{ judge.pending }} itens ainda sem rótulo{% endif %}. A fidelidade é rotulada sobre as afirmações que o juiz extraiu: afirmações que ele deixou passar não aparecem.</p>
+{% elif judge %}
+<p class="warning">A concordância disponível foi medida para outro juiz ou outros prompts de juiz ({{ judge.model }}); não vale para esta execução.</p>
 {% else %}
 <p class="note">Ainda não medida: a concordância entre o juiz e rótulos humanos (kappa de Cohen) entra na Fase 8.</p>
 {% endif %}
