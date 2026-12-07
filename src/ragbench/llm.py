@@ -46,17 +46,26 @@ class ChatRequest:
 
 
 @dataclass(frozen=True)
+class BackendReply:
+    text: str
+    input_tokens: int
+    output_tokens: int
+    model: str  # the model that actually served the request (providers reroute ids)
+
+
+@dataclass(frozen=True)
 class Completion:
     text: str
     input_tokens: int
     output_tokens: int
     latency_ms: float  # of the call that produced it (kept when served from cache)
     cached: bool
+    model: str
 
 
 class ChatBackend(Protocol):
-    def complete(self, request: ChatRequest) -> tuple[str, int, int]:
-        """Return (text, input tokens, output tokens) or raise LLMError."""
+    def complete(self, request: ChatRequest) -> BackendReply:
+        """Return the reply or raise LLMError."""
         ...
 
 
@@ -74,7 +83,7 @@ class OpenAIChatBackend:
             http_client=http_client,
         )
 
-    def complete(self, request: ChatRequest) -> tuple[str, int, int]:
+    def complete(self, request: ChatRequest) -> BackendReply:
         try:
             response = self._client.chat.completions.create(
                 model=request.model,
@@ -94,7 +103,12 @@ class OpenAIChatBackend:
         if not text.strip():
             raise LLMError("llm_empty_answer")
         usage = response.usage
-        return text, usage.prompt_tokens if usage else 0, usage.completion_tokens if usage else 0
+        return BackendReply(
+            text,
+            usage.prompt_tokens if usage else 0,
+            usage.completion_tokens if usage else 0,
+            response.model or request.model,
+        )
 
 
 def _to_llm_error(error: openai.APIError) -> LLMError:
@@ -128,6 +142,7 @@ class LLMClient:
         backoff_seconds: float = 1.0,
         max_wait_seconds: float = 60.0,
         concurrency: int = 4,
+        requests_per_minute: float | None = None,
         sleep: Callable[[float], None] = time.sleep,
         clock: Callable[[], float] = time.perf_counter,
     ) -> None:
@@ -139,29 +154,33 @@ class LLMClient:
         self._sleep = sleep
         self._clock = clock
         self._lock = threading.Lock()
+        self._interval = 60.0 / requests_per_minute if requests_per_minute else 0.0
+        self._pace_lock = threading.Lock()
+        self._last_start: float | None = None
+        self.calls = 0  # requests the provider answered (cache hits excluded)
         cache_path.parent.mkdir(parents=True, exist_ok=True)
         self._db = sqlite3.connect(cache_path, check_same_thread=False)
         self._db.execute(
             "CREATE TABLE IF NOT EXISTS completions (key TEXT PRIMARY KEY, text TEXT,"
-            " input_tokens INTEGER, output_tokens INTEGER, latency_ms REAL)"
+            " input_tokens INTEGER, output_tokens INTEGER, latency_ms REAL, model TEXT)"
         )
 
     def complete(self, request: ChatRequest) -> Completion:
         key = request.key()
         with self._lock:
             row = self._db.execute(
-                "SELECT text, input_tokens, output_tokens, latency_ms FROM completions"
+                "SELECT text, input_tokens, output_tokens, latency_ms, model FROM completions"
                 " WHERE key = ?",
                 (key,),
             ).fetchone()
         if row:
-            return Completion(row[0], row[1], row[2], row[3], cached=True)
+            return Completion(row[0], row[1], row[2], row[3], cached=True, model=row[4])
         completion = self._call(request)
         with self._lock, self._db:
             self._db.execute(
-                "INSERT OR IGNORE INTO completions VALUES (?, ?, ?, ?, ?)",
+                "INSERT OR IGNORE INTO completions VALUES (?, ?, ?, ?, ?, ?)",
                 (key, completion.text, completion.input_tokens, completion.output_tokens,
-                 completion.latency_ms),
+                 completion.latency_ms, completion.model),
             )  # fmt: skip
         return completion
 
@@ -169,13 +188,34 @@ class LLMClient:
         for attempt in range(self._max_retries + 1):
             try:
                 with self._slots:
+                    self._pace()
                     started = self._clock()
-                    text, tokens_in, tokens_out = self._backend.complete(request)
+                    reply = self._backend.complete(request)
                     latency_ms = (self._clock() - started) * 1000
-                return Completion(text, tokens_in, tokens_out, latency_ms, cached=False)
+                with self._lock:
+                    self.calls += 1
+                return Completion(
+                    reply.text,
+                    reply.input_tokens,
+                    reply.output_tokens,
+                    latency_ms,
+                    cached=False,
+                    model=reply.model,
+                )
             except LLMError as error:
                 if error.code not in RETRYABLE or attempt == self._max_retries:
                     raise
                 wait = error.retry_after or self._backoff * 2**attempt
                 self._sleep(min(wait, self._max_wait))
         raise AssertionError("unreachable")  # pragma: no cover
+
+    def _pace(self) -> None:
+        """Space request starts at least 60/requests_per_minute seconds apart."""
+        if not self._interval:
+            return
+        with self._pace_lock:
+            if self._last_start is not None:
+                wait = self._last_start + self._interval - self._clock()
+                if wait > 0:
+                    self._sleep(wait)
+            self._last_start = self._clock()

@@ -3,10 +3,13 @@
 from typing import Literal
 
 ErrorCode = Literal[
+    "budget_exceeded",
+    "budget_reached",
     "config_missing",
     "db_target_refused",
     "db_unreachable",
     "index_missing",
+    "golden_empty",
     "index_stale",
     "judge_invalid_json",
     "llm_auth",
@@ -17,6 +20,8 @@ ErrorCode = Literal[
     "llm_server_error",
     "llm_timeout",
     "llm_truncated",
+    "run_mismatch",
+    "run_not_found",
 ]
 
 

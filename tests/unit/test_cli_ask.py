@@ -24,7 +24,7 @@ def test_ask_from_the_command_line(tmp_path: Path, monkeypatch: pytest.MonkeyPat
     build_index([Document("cdc", TEXT, "cdc.txt", {})], index, embedder, store)
     backend = FakeLLM(["Sim, em até sete dias [1]."])
     monkeypatch.setattr(factory, "open_store", lambda settings: store)
-    monkeypatch.setattr(factory, "base_embedder", lambda settings: inner)
+    monkeypatch.setattr(factory, "base_embedder", lambda settings, spec=None: inner)
     monkeypatch.setattr(
         factory, "llm_client", lambda settings: LLMClient(backend, tmp_path / "llm.sqlite")
     )
@@ -56,7 +56,7 @@ def test_ask_on_an_index_never_built_exits_with_the_code_only(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(factory, "open_store", lambda settings: MemoryStore())
-    monkeypatch.setattr(factory, "base_embedder", lambda settings: FakeEmbedder())
+    monkeypatch.setattr(factory, "base_embedder", lambda settings, spec=None: FakeEmbedder())
     monkeypatch.setenv("GEN_MODEL", "gen")
     monkeypatch.setenv("LLM_BASE_URL", "http://localhost:11434/v1")
     result = CliRunner().invoke(cli.app, ["ask", "posso devolver?", "--cache", str(tmp_path / "e")])

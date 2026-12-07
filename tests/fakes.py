@@ -2,10 +2,11 @@
 
 import hashlib
 import math
-from collections.abc import Sequence
+import threading
+from collections.abc import Callable, Sequence
 
 from ragbench.embeddings import Kind
-from ragbench.llm import ChatRequest, LLMError
+from ragbench.llm import BackendReply, ChatRequest, LLMError
 
 
 class FakeEmbedder:
@@ -30,17 +31,33 @@ class FakeEmbedder:
 
 
 class FakeLLM:
-    """A scripted chat backend: each call pops the next reply (text or LLMError)."""
+    """A chat backend for tests. Replies come from `responder(request)` when given (stable
+    under threads and resume), else from the scripted `replies` in order, else `default`.
+    A reply may be an LLMError, which is raised."""
 
-    def __init__(self, replies: Sequence["str | LLMError"] = (), default: str = "ok") -> None:
+    def __init__(
+        self,
+        replies: Sequence["str | LLMError"] = (),
+        default: str = "ok",
+        responder: Callable[[ChatRequest], "str | LLMError"] | None = None,
+        served_model: str | None = None,
+    ) -> None:
         self.replies = list(replies)
         self.default = default
+        self.responder = responder
+        self.served_model = served_model
         self.requests: list[ChatRequest] = []
+        self._lock = threading.Lock()
 
-    def complete(self, request: ChatRequest) -> tuple[str, int, int]:
-        self.requests.append(request)
-        reply = self.replies.pop(0) if self.replies else self.default
+    def complete(self, request: ChatRequest) -> BackendReply:
+        with self._lock:
+            self.requests.append(request)
+            if self.responder is not None:
+                reply = self.responder(request)
+            else:
+                reply = self.replies.pop(0) if self.replies else self.default
         if isinstance(reply, LLMError):
             raise reply
         prompt_words = sum(len(m["content"].split()) for m in request.messages)
-        return reply, prompt_words, len(reply.split())
+        model = self.served_model or request.model
+        return BackendReply(reply, prompt_words, len(reply.split()), model)

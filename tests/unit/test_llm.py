@@ -1,5 +1,6 @@
 """The one LLM client: cache, bounded retries, Retry-After, error codes, token counts."""
 
+import itertools
 import json
 from pathlib import Path
 from typing import Any
@@ -44,6 +45,35 @@ def test_the_same_request_twice_costs_one_call(tmp_path: Path) -> None:
     assert second.text == first.text
     assert (second.input_tokens, second.output_tokens) == (first.input_tokens, first.output_tokens)
     assert second.latency_ms == first.latency_ms
+
+
+def test_the_served_model_is_recorded_and_cached(tmp_path: Path) -> None:
+    backend = FakeLLM(["ok"], served_model="gen-002")
+    assert client(backend, tmp_path).complete(REQUEST).model == "gen-002"
+    assert client(FakeLLM(), tmp_path).complete(REQUEST).model == "gen-002"
+
+
+def test_only_provider_calls_are_counted(tmp_path: Path) -> None:
+    llm = client(FakeLLM(), tmp_path)
+    llm.complete(REQUEST)
+    llm.complete(REQUEST)
+    assert llm.calls == 1
+
+
+def test_requests_are_paced(tmp_path: Path) -> None:
+    clock = Clock()
+    starts: list[float] = []
+
+    def responder(request: ChatRequest) -> str:
+        starts.append(clock.now)
+        return request.messages[0]["content"]
+
+    llm = LLMClient(FakeLLM(responder=responder), tmp_path / "llm.sqlite",
+                    requests_per_minute=30, sleep=clock.sleep, clock=clock)  # fmt: skip
+    for text in ("a", "b", "c"):
+        llm.complete(ChatRequest("gen", ({"role": "user", "content": text},), temperature=0.0))
+
+    assert all(later - earlier >= 2.0 for earlier, later in itertools.pairwise(starts))
 
 
 def test_a_different_parameter_is_a_different_request(tmp_path: Path) -> None:
@@ -116,9 +146,10 @@ def test_the_openai_backend_sends_the_request_and_reads_usage() -> None:
         })  # fmt: skip
 
     request = ChatRequest("gen", REQUEST.messages, temperature=0.0, max_tokens=64, json_mode=True)
-    text, tokens_in, tokens_out = openai_backend(handler).complete(request)
+    reply = openai_backend(handler).complete(request)
 
-    assert (text, tokens_in, tokens_out) == ("Sim [1].", 42, 3)
+    assert (reply.text, reply.input_tokens, reply.output_tokens) == ("Sim [1].", 42, 3)
+    assert reply.model == "gen"
     assert seen["model"] == "gen"
     assert seen["temperature"] == 0.0
     assert seen["max_tokens"] == 64
