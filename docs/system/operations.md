@@ -1,0 +1,30 @@
+# Operations
+
+## Change tiers and the gate script
+
+`uv run gate --tier <T>` (`src/ragbench/gate.py`) is the one way to run a tier's gates, locally and in CI. Every step runs even after a failure; the summary lists passed, N/A and failed steps, and any failure exits non-zero.
+
+| Tier | Steps |
+|---|---|
+| T0 | guards (`tests/quality`) |
+| T1 | T0 + `ruff check`, `ruff format --check`, `mypy` (strict, `src/`), report template tests (`-m report`) |
+| T2 | T1 + affected unit tests (`pytest --testmon`) |
+| T3 | T1 + whole unit suite, integration suite (`-m integration`), eval smoke (`-m "eval and smoke"`) |
+| T4 | T3 + `actionlint`, `pip-audit` |
+
+A pytest step that collects nothing (exit code 5) is **N/A** with its reason only where that is legitimate: report templates, integration and eval smoke before they exist, and testmon finding no affected test. An empty whole unit suite is a failure. The `METRICS_VERSION` bump check joins T3 when `METRICS_VERSION` exists (SPEC Phase 5).
+
+## Test markers
+
+Unit tests (default, `uv run pytest`) run with internet sockets disabled by `pytest-socket`; `tests/conftest.py` re-enables them only for tests marked `integration` or `eval`. Markers: `integration` (pgvector from docker compose), `eval` (real models, costs calls), `smoke` (the 15-question eval smoke), `report` (template tests).
+
+## Guards (`tests/quality/`)
+
+- `test_file_size.py`: no `.py` file in `src/` or `tests/` over 300 lines.
+- `test_agents_size.py`: `AGENTS.md` at most 300 lines and 24 KiB.
+- `test_socket_guard.py`: a unit test cannot open an internet socket; an integration test can.
+
+## Workflows
+
+- `ci.yml` — every push and PR: `uv sync --locked` then `uv run gate --tier T2` (no network, no models). Least privilege (`contents: read`); actions pinned by commit SHA with the tag in a comment.
+- `eval-smoke.yml`, `eval-full.yml` — SPEC Phase 10.
