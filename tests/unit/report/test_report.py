@@ -1,0 +1,99 @@
+"""The static report: built from run files only, opens without a server, text is data."""
+
+import json
+import shutil
+from pathlib import Path
+
+import pytest
+
+from ragbench.errors import RagbenchError
+from ragbench.report import build_report
+from ragbench.report.model import segments
+from ragbench.runfiles import read_rows
+from ragbench.runner import RunOptions, start_run
+from tests.unit.runner.conftest import make_deps, make_grid, world  # noqa: F401
+
+pytestmark = pytest.mark.report
+
+
+def run(world: Path, **options: object) -> Path:  # noqa: F811
+    return start_run(make_grid(world), make_deps(world), world / "runs",
+                     RunOptions(**options)).run_dir  # type: ignore[arg-type]  # fmt: skip
+
+
+def test_the_report_opens_without_a_server(world: Path) -> None:  # noqa: F811
+    site = world / "site"
+    written = build_report(run(world), site)
+    assert sorted(p.name for p in written) == ["index.html", "quality.svg", "summary.md"]
+    html = (site / "index.html").read_text(encoding="utf-8")
+    for section in ("Resumo", "Qualidade por configuração", "Pareto qualidade \u00d7 custo",
+                    "Qualidade por categoria", "Divergências", "Confiabilidade do juiz",
+                    "Manifesto"):  # fmt: skip
+        assert section in html
+    assert "<script" not in html
+    assert "http://" not in html.replace("http://www.w3.org/2000/svg", "")
+    assert "https://" not in html
+    summary = (site / "summary.md").read_text(encoding="utf-8")
+    assert ("venceu" in summary) or ("Empate técnico" in summary)
+    assert "[" in summary  # intervals
+
+
+def test_a_retrieval_only_run_reports_recall(world: Path) -> None:  # noqa: F811
+    site = world / "site"
+    build_report(run(world, stage="retrieval"), site)
+    html = (site / "index.html").read_text(encoding="utf-8")
+    assert "Recuperação" in html
+    assert "Pareto" not in html
+    assert "Recall@k" in (site / "summary.md").read_text(encoding="utf-8")
+
+
+def test_model_and_corpus_text_is_escaped(world: Path) -> None:  # noqa: F811
+    run_dir = run(world)
+    copy = world / "copy"
+    shutil.copytree(run_dir, copy)
+    rows = read_rows(copy / "results.jsonl")
+    first = json.loads((copy / "summary.json").read_text())["ranking"]["order"][0]["config_id"]
+    for row in rows:
+        if row["config_id"] == first:
+            row["answer"] = "<script>alert(1)</script><b>negrito</b>"
+            row["errors"] = {"coverage": "judge_invalid_json"}
+            row["retrieved"][0]["text"] = "<img src=x onerror=alert(1)>" + " " * (
+                row["retrieved"][0]["end"] - row["retrieved"][0]["start"] - 28
+            )
+    (copy / "results.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    build_report(copy, world / "site")
+    html = (world / "site" / "index.html").read_text(encoding="utf-8")
+    assert "&lt;script&gt;alert(1)&lt;/script&gt;" in html
+    assert "<b>negrito</b>" not in html
+    assert "<img" not in html
+
+
+def test_a_config_with_too_many_errors_is_flagged(world: Path) -> None:  # noqa: F811
+    run_dir = run(world)
+    summary = json.loads((run_dir / "summary.json").read_text())
+    config = next(iter(summary["answers"]))
+    summary["answers"][config]["flagged"] = True
+    copy = world / "copy"
+    shutil.copytree(run_dir, copy)
+    (copy / "summary.json").write_text(json.dumps(summary))
+    build_report(copy, world / "site")
+    assert f"Mais de 5% de erros em: {config}" in (world / "site" / "index.html").read_text()
+
+
+def test_an_unfinished_run_is_refused(world: Path) -> None:  # noqa: F811
+    run_dir = run(world)
+    (run_dir / "summary.json").unlink()
+    with pytest.raises(RagbenchError) as raised:
+        build_report(run_dir, world / "site")
+    assert raised.value.code == "run_incomplete"
+
+
+def test_evidence_is_highlighted_by_offsets() -> None:
+    passage = {"doc": "cdc", "start": 100, "end": 120, "text": "abcdefghijklmnopqrst"}
+    evidence = [
+        {"doc": "cdc", "start": 105, "end": 110},
+        {"doc": "outro", "start": 100, "end": 120},
+    ]
+    assert segments(passage, evidence) == [("abcde", False), ("fghij", True), ("klmnopqrst", False)]
+    whole = [{"doc": "cdc", "start": 90, "end": 130}]
+    assert segments(passage, whole) == [("abcdefghijklmnopqrst", True)]

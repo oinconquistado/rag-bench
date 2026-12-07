@@ -5,8 +5,8 @@ from pathlib import Path
 import pytest
 
 from ragbench.errors import RagbenchError
+from ragbench.runfiles import read_json, read_rows
 from ragbench.runner import RunOptions, resume_run, start_run
-from ragbench.runner.files import read_json, read_rows
 from tests.fakes import FakeLLM
 from tests.unit.runner.conftest import GOLDEN, failing_after, make_deps, make_grid, respond
 
@@ -115,6 +115,19 @@ def test_one_row_per_question_and_config(world: Path) -> None:
     assert refused["scores"]["correct_abstention"] == 1.0
     assert refused["scores"]["faithfulness"] is None
     assert refused["judges"]["coverage"] is None
+
+
+def test_the_summary_ranks_with_intervals(world: Path) -> None:
+    outcome = start_run(make_grid(world), make_deps(world), world / "runs", RunOptions())
+    summary = read_json(outcome.run_dir / "summary.json")
+    ranking = summary["ranking"]
+    assert ranking["by"] == "quality"
+    assert len(ranking["order"]) == 2
+    assert ranking["comparison"]["verdict"] in {"venceu", "empate técnico"}
+    rows = read_rows(outcome.run_dir / "results.jsonl")
+    passage = rows[0]["retrieved"][0]
+    assert passage["text"]
+    assert "covers_evidence" in passage
 
 
 def test_a_content_failure_is_written_as_a_code(world: Path) -> None:

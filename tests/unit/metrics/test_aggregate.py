@@ -4,7 +4,12 @@ from typing import Any
 
 import pytest
 
-from ragbench.metrics.aggregate import percentile, summarize_answers, summarize_retrieval
+from ragbench.metrics.aggregate import (
+    percentile,
+    rank_answers,
+    summarize_answers,
+    summarize_retrieval,
+)
 
 
 def retrieval_row(config: str, qid: str, split: str, recall: float | None) -> dict[str, Any]:
@@ -87,6 +92,24 @@ def test_operational_metrics() -> None:
     assert ops["generation"]["latency_p50_ms"] == 400.0
     assert ops["context_chars_mean"] == 1000.0
     assert ops["cost_usd"] == pytest.approx((200 * 1.0 + 40 * 10.0) / 1_000_000)
+
+
+def test_the_ranking_compares_the_first_two_paired() -> None:
+    rows = [answer_row(f"q{i:02d}", 1.0) for i in range(30)]
+    worse = [{**answer_row(f"q{i:02d}", 0.0), "config_id": "c2"} for i in range(30)]
+    ranking = rank_answers(rows + worse)
+    assert [o["config_id"] for o in ranking["order"]] == ["c1", "c2"]
+    assert ranking["order"][0]["mean"] == 1.0
+    assert ranking["comparison"]["verdict"] == "venceu"
+    assert "fidelidade" in ranking["formula"]
+    tied = rank_answers(rows + [{**r, "config_id": "c2"} for r in rows])
+    assert tied["comparison"]["verdict"] == "empate técnico"
+
+
+def test_every_score_carries_its_interval() -> None:
+    rows = [answer_row("q1", 1.0), answer_row("q2", 0.5)]
+    faith = summarize_answers(rows, pricing={})["c1"]["metrics"]["faithfulness"]
+    assert faith["low"] <= faith["mean"] <= faith["high"]
 
 
 def test_percentile_is_nearest_rank() -> None:

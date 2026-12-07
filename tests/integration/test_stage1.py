@@ -10,8 +10,8 @@ import pytest
 
 from ragbench.config import load_grid
 from ragbench.embeddings import CachedEmbedder
+from ragbench.runfiles import read_json
 from ragbench.runner import RunDeps, RunOptions, start_run
-from ragbench.runner.files import read_json
 from ragbench.store.pgvector import PgVectorStore
 
 pytestmark = pytest.mark.integration

@@ -1031,6 +1031,7 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "httpx2" },
+    { name = "jinja2" },
     { name = "numpy" },
     { name = "openai" },
     { name = "pgvector" },
@@ -1061,6 +1062,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "httpx2", specifier = ">=2.18.1" },
+    { name = "jinja2", specifier = ">=3.1.6" },
     { name = "numpy", specifier = ">=2.5.5" },
     { name = "openai", specifier = ">=1.55" },
     { name = "pgvector", specifier = ">=0.3" },

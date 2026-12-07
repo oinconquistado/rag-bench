@@ -1,0 +1,23 @@
+## rag-bench · {{ run_id }}
+
+{{ headline }}
+
+{% if flagged %}
+> ⚠ Mais de 5% de erros em: {{ flagged|join(", ") }}.
+
+{% endif %}
+{% if answers %}
+| Configuração | {% for label in metric_labels.values() %}{{ label }} | {% endfor %}Erros |
+|---|{% for _ in metric_labels %}---|{% endfor %}---|
+{% for config, a in answers.items() %}
+| `{{ config }}` | {% for m in metric_labels %}{{ a.metrics[m] }} | {% endfor %}{{ a.errors }}/{{ a.n }} |
+{% endfor %}
+{% else %}
+| Configuração | Recall@k ({{ split }}) |
+|---|---|
+{% for config, recall in retrieval_table %}
+| `{{ config }}` | {{ recall }} |
+{% endfor %}
+{% endif %}
+
+IC 95% por bootstrap ({{ questions }} perguntas, split `{{ split }}`) · METRICS_VERSION {{ manifest.metrics_version }} · commit `{{ manifest.git_sha[:7] }}`

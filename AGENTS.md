@@ -236,7 +236,7 @@ report    →  (run files only)
 | Interfaces | Typer (CLI), FastAPI + Uvicorn (API), Pydantic v2 + pydantic-settings |
 | Retrieval | sentence-transformers (`intfloat/multilingual-e5-small`), PostgreSQL 17 + pgvector (HNSW, cosine), `psycopg` 3 |
 | Models | One OpenAI-compatible client: GitHub Models, OpenAI or Ollama by `base_url` |
-| Report | Jinja2 (autoescape), static HTML, Chart.js |
+| Report | Jinja2 (autoescape), static HTML, inline SVG charts (no JavaScript) |
 | Quality | ruff, mypy (strict), pytest, pytest-testmon, pytest-cov, hypothesis, actionlint, pip-audit |
 | Infra | Docker Compose (local pgvector); GitHub Actions (`ci`, `eval-smoke`, `eval-full`); GitHub Pages |
 

@@ -16,6 +16,9 @@ Decision record: `docs/adr/0007-metrics-and-judges.md`.
 
 `ragbench.metrics.METRICS_VERSION` names the measurement. `ragbench.version_check` (the T3 gate's `metrics-version` step) compares the working tree with the merge base of `development` (`GATE_BASE` to override): if a path in `MEASUREMENT_PATHS` changed, the version must differ from the base's and `README.md`'s measurement changelog must contain `METRICS_VERSION <new>`.
 
-## Still to come
+## Aggregation, quality and statistics
 
-Operational metrics (tokens, cost, latency p50/p95, context size), the quality score and bootstrap intervals: SPEC Phases 6–7.
+- `metrics.aggregate` (ADR 0008): means over scored rows, errors counted apart, `flagged` above 5% errors; operational metrics (tokens, generation cost, latency p50/p95, context size).
+- `metrics.quality` (ADR 0009): per question, answerable → mean of faithfulness and coverage; unanswerable → correct abstention; any error → no quality. Config quality = mean over questions.
+- `metrics.stats` (ADR 0009, pure, seeded): `bootstrap(values, seed)` → 95% percentile interval over 1000 resamples; `compare(a, b, seed)` → paired difference interval and `"venceu"` / `"empate técnico"`.
+- `summary.json` `ranking`: configs by quality (recall@k for retrieval-only runs) with intervals, and the paired comparison of the first two.
