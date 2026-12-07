@@ -5,7 +5,7 @@ from typing import Annotated, NoReturn
 
 import typer
 
-from ragbench import factory
+from ragbench import factory, golden_cli
 from ragbench.chunking import FixedChunker
 from ragbench.config import GeneratorConfig, IndexConfig, Settings
 from ragbench.errors import RagbenchError
@@ -16,6 +16,8 @@ from ragbench.retrieval import build_index, retrieve
 app = typer.Typer(
     no_args_is_help=True, help="rag-bench: a ruler for RAG.", pretty_exceptions_show_locals=False
 )
+
+app.add_typer(golden_cli.app, name="golden")
 
 
 def fail(error: RagbenchError) -> NoReturn:
