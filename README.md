@@ -1,25 +1,96 @@
 # rag-bench
 
-Uma régua para RAG: não basta o chatbot responder, é preciso provar com número que a resposta veio do documento, que o trecho certo foi recuperado e qual configuração funciona melhor.
+Uma régua para RAG: não basta o chatbot responder, é preciso provar com número que a resposta veio do documento, que o trecho certo foi recuperado e qual configuração funciona melhor, com intervalo de confiança.
 
 > **Aviso:** demonstração técnica. O corpus de exemplo (Código de Defesa do Consumidor) é usado só para avaliar recuperação e respostas; nada aqui é orientação jurídica.
 
-Em construção — especificação em [`docs/SPEC.md`](docs/SPEC.md), regras do projeto em [`AGENTS.md`](AGENTS.md).
+## O problema
+
+Num RAG comum, ninguém sabe dizer se a resposta veio do documento ou foi alucinação, se o trecho certo estava entre os recuperados, ou se trecho de 500 caracteres é melhor que de 1000 e se top-k 3 basta. A resposta costuma ser "parece bom". O rag-bench troca o "parece" por número.
+
+O caso de uso é um **chatbot de atendimento em português**, como os que vão para o WhatsApp e a central de ajuda: por isso o conjunto de perguntas tem perguntas coloquiais, com erro de digitação, e perguntas que o bot **deve se recusar a responder**.
+
+## Como funciona
+
+1. **Corpus** público (o CDC, `data/corpus/`), normalizado e cortado em trechos com offsets (`doc.text[início:fim] == trecho`).
+2. **Embeddings** locais (`intfloat/multilingual-e5-small`) em **pgvector** (HNSW, cosseno), com cache por conteúdo.
+3. **Golden set** (`data/golden/cdc.yaml`): pergunta, resposta esperada, pontos-chave e a evidência citada literalmente no corpus; categorias factual, multi-trecho, coloquial e não respondível; splits `dev` (ajuste) e `test` (números publicados). Só perguntas revisadas por um humano entram na medição.
+4. **Recuperação** medida sem modelo: Recall@k, Hit@k e MRR, por sobreposição de offsets com a evidência.
+5. **Geração** com citação dos trechos e frase fixa de abstenção; **juízes LLM** (um modelo diferente do gerador) medem fidelidade, cobertura dos pontos-chave e abstenção, sempre em JSON validado.
+6. **Grade em dois estágios:** todas as configurações (tamanho do trecho × sobreposição × top-k) passam pela recuperação; as melhores no `dev` passam pela geração e pelos juízes no `test`.
+7. **Estatística:** IC de 95% por bootstrap em toda média; a 1ª e a 2ª colocadas são comparadas de forma pareada e, se o intervalo da diferença incluir zero, o resultado é **"empate técnico"**, nunca "venceu". Erros contam à parte, nunca como zero.
+8. **Relatório** estático (`site/`): resumo, qualidade por configuração com barras de erro, Pareto qualidade × custo, quebra por categoria, divergências entre as duas melhores com a evidência destacada, confiabilidade do juiz, manifesto e um playground com todas as respostas.
+
+## Resultados
+
+**Ainda não há números publicados.** As 70 perguntas do golden set foram rascunhadas e aguardam revisão humana (`reviewed: false`); a régua só mede perguntas revisadas, e os números deste README virão de uma grade completa no split `test` da `METRICS_VERSION` vigente. Quando houver:
+
+- **Gráfico principal:** `site/quality.svg` (qualidade por configuração, com IC 95%).
+- **Achados:** qual configuração venceu, ou entre quais houve empate técnico, e por quê (categoria por categoria).
+- **Concordância do juiz:** concordância e κ de Cohen entre o juiz e rótulos humanos cegos, por tipo de decisão.
+
+## Como rodar
+
+Pré-requisitos: [uv](https://docs.astral.sh/uv/), Docker e uma chave gratuita da Gemini API ([Google AI Studio](https://aistudio.google.com/)). No plano gratuito, o Google pode usar o conteúdo enviado para melhorar seus produtos; o corpus é legislação pública e o golden set não tem dados pessoais.
+
+```bash
+git clone https://github.com/oinconquistado/rag-bench && cd rag-bench
+uv sync
+cp .env.example .env
+# preencha no .env:
+#   LLM_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/
+#   LLM_API_KEY=<sua chave>
+#   GEN_MODEL=gemini-3.5-flash-lite
+#   JUDGE_MODEL=gemini-3.8-flash
+docker compose up -d                                   # Postgres 17 + pgvector em 127.0.0.1:5432
+uv run ragbench golden validate                        # evidências localizadas no corpus
+uv run ragbench run experiments/grid.yaml --stage retrieval   # estágio 1: recuperação, sem modelo
+uv run ragbench run experiments/grid.yaml --limit 10   # estágio 2 em 10 perguntas do test
+uv run ragbench report runs/<id>                       # abra site/index.html no navegador
+```
+
+- **Antes de rodar:** revise perguntas do golden set e marque `reviewed: true` (é uma tarefa humana). Sem nenhuma revisada, `ragbench run` recusa com `golden_empty`.
+- **Custo antes de gastar:** toda execução com modelo diz quantas chamadas fará antes de começar. Com `--limit 10` são cerca de 160 (10 perguntas × 4 configurações × 4 chamadas), acima do teto padrão de 60: o comando recusa com `budget_exceeded` e mostra a estimativa. Para aceitar, repita com `--max-calls 160`; para gastar só a cota do dia, use `--stop-at-budget` e continue depois com `--continue`.
+- Uma pergunta avulsa: `uv run ragbench index --chunk-size 1000 --overlap 0` e depois `uv run ragbench ask "posso desistir de uma compra feita pela internet?"`.
+- API e playground: `uv run uvicorn ragbench.api:app` e abra http://127.0.0.1:8000.
+- Validação do juiz: `uv run ragbench run experiments/grid.yaml --split dev`, `uv run ragbench judge sample runs/<id> --n 40`, rotule a coluna `human` de `data/human_labels/pending.csv` e rode `uv run ragbench judge agreement`.
+- Codespaces: o `.devcontainer/` instala tudo; cadastre `LLM_API_KEY` como secret do Codespaces e mantenha a porta 8000 privada.
+
+## Regras da medição
+
+- Ajuste no `dev`, publique no `test`; olhar falhas do `test` para mexer em prompt é vazamento.
+- Toda execução registra `METRICS_VERSION` e um hash da medição; execuções de versões diferentes não são comparadas.
+- Nenhuma nota sem IC 95%; diferença cujo intervalo pareado inclui zero é "empate técnico".
+- O juiz nunca é o gerador; erros do juiz ou da geração ficam no denominador, numa coluna própria, e acima de 5% a configuração é sinalizada.
+- Execuções são imutáveis; o relatório é gerado só a partir dos arquivos da execução.
+
+Detalhes em [`docs/SPEC.md`](docs/SPEC.md), nas decisões de [`docs/adr/`](docs/adr/) e nas regras de [`AGENTS.md`](AGENTS.md).
+
+## Limitações
+
+- **Golden set pequeno:** cerca de 70 perguntas, 21 no `dev`. Intervalos largos são esperados; diferenças de 2 a 3 pontos costumam ser ruído.
+- **Juiz LLM:** é um modelo avaliando outro. Sua concordância com humanos é medida (Fase 8), mas os rótulos de fidelidade cobrem só as afirmações que o juiz extraiu.
+- **Um corpus, um idioma, um chunker:** CDC em português, cortes por tamanho fixo. Chunker estrutural, busca híbrida, reranker e reescrita de consulta ficam para a v2.
+- **Plano gratuito:** a grade completa pode levar vários dias de cota; os workflows de CI ainda não rodaram.
+
+## Próximos passos
+
+- GitHub Action reutilizável para qualquer chatbot avaliar a si mesmo em cada PR.
+- Gerador de variações coloquiais (estilo WhatsApp) para revisão humana.
+- Novas dimensões da grade: busca híbrida, reranker e comparação de geradores por custo por resposta correta.
+- Relatório em PDF, sem jargão, para o cliente final.
+
+## In English
+
+rag-bench is a measuring stick for retrieval-augmented generation on a Brazilian Portuguese customer-support use case. It scores retrieval deterministically (Recall@k, Hit@k, MRR against human-located evidence), scores answers with an LLM judge that is validated against blind human labels (agreement and Cohen's kappa), and compares configurations (chunk size, overlap, top-k) with 95% bootstrap intervals: a difference whose paired interval includes zero is reported as a tie. No results are published yet: the golden set awaits human review. Run it with `uv sync`, `docker compose up -d` and `uv run ragbench run experiments/grid.yaml`; see "Como rodar" above. A technical demo, not legal advice.
 
 ## Desenvolvimento
 
 ```bash
-uv sync
-docker compose up -d          # Postgres 17 + pgvector em 127.0.0.1:5432
-uv run gate --tier T2         # guards, ruff, mypy, testes unitários afetados
-uv run ragbench run experiments/grid.yaml --stage retrieval   # estágio 1, sem modelo
-uv run ragbench report runs/<id>                              # site/ a partir dos arquivos da execução
-uv run ragbench judge sample runs/<id-dev> --n 40             # itens para rótulo humano (data/human_labels/)
-uv run ragbench judge agreement                               # concordância e kappa do juiz
-uv run uvicorn ragbench.api:app                               # API e playground em http://127.0.0.1:8000
+uv run gate --tier T2     # guards, ruff, mypy, testes unitários afetados (veja AGENTS.md › Change tiers)
+uv run pytest             # unitários (sem rede)
+uv run pytest -m integration   # pgvector + e5 (docker compose up -d antes)
 ```
-
-> Enquanto nenhuma pergunta do golden set estiver revisada (`reviewed: true`), `ragbench run` recusa com `golden_empty`: só perguntas revisadas por humano são avaliadas.
 
 ## Changelog
 
@@ -34,6 +105,7 @@ uv run uvicorn ragbench.api:app                               # API e playground
 - Fase 8: `ragbench judge sample` (amostra cega do split `dev` para rótulo humano) e `ragbench judge agreement` (concordância e kappa de Cohen por tipo, com IC 95%); `ragbench run --split`; seção de confiabilidade do juiz no relatório.
 - Fase 9: API local FastAPI (`POST /ask` com avaliação opcional na hora, `GET /runs`, `GET /runs/{id}`, `/site/` e um playground em formulário), playground estático `site/playground.html` publicado com o relatório e devcontainer para Codespaces.
 - Fase 10: workflows `eval-smoke` (smoke de 15 perguntas `dev` no código do PR e da `main`, com comentário no PR) e `eval-full` (grade completa retomável dia a dia, publicação no Pages só manual, com checagem de publicação e ambiente `github-pages`); `ragbench compare`, `ragbench report --for-pages`, `ragbench run --continue`. Construídos e checados estaticamente; ainda não rodaram (dependem de cobrança do GitHub, do secret `LLM_API_KEY` e do golden set revisado).
+- Fase 11: README completo (problema, como funciona, como rodar, regras da medição, limitações, próximos passos, resumo em inglês); resultados marcados como pendentes até a revisão do golden set e a primeira grade completa.
 
 ## Measurement changelog
 
