@@ -24,7 +24,12 @@ def run(world: Path, **options: object) -> Path:  # noqa: F811
 def test_the_report_opens_without_a_server(world: Path) -> None:  # noqa: F811
     site = world / "site"
     written = build_report(run(world), site)
-    assert sorted(p.name for p in written) == ["index.html", "quality.svg", "summary.md"]
+    assert sorted(p.name for p in written) == [
+        "index.html", "playground.html", "quality.svg", "summary.md"]  # fmt: skip
+    playground = (site / "playground.html").read_text(encoding="utf-8")
+    assert "qual o prazo para reclamar de vício aparente?" in playground
+    assert "<script" not in playground
+    assert 'href="playground.html"' in (site / "index.html").read_text(encoding="utf-8")
     html = (site / "index.html").read_text(encoding="utf-8")
     for section in ("Resumo", "Qualidade por configuração", "Pareto qualidade \u00d7 custo",
                     "Qualidade por categoria", "Divergências", "Confiabilidade do juiz",
@@ -45,6 +50,7 @@ def test_a_retrieval_only_run_reports_recall(world: Path) -> None:  # noqa: F811
     assert "Recuperação" in html
     assert "Pareto" not in html
     assert "Divergências" not in html
+    assert not (site / "playground.html").exists()
     assert "Recall@k" in (site / "summary.md").read_text(encoding="utf-8")
 
 
@@ -64,9 +70,11 @@ def test_model_and_corpus_text_is_escaped(world: Path) -> None:  # noqa: F811
     (copy / "results.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
     build_report(copy, world / "site")
     html = (world / "site" / "index.html").read_text(encoding="utf-8")
-    assert "&lt;script&gt;alert(1)&lt;/script&gt;" in html
-    assert "<b>negrito</b>" not in html
-    assert "<img" not in html
+    playground = (world / "site" / "playground.html").read_text(encoding="utf-8")
+    for page in (html, playground):
+        assert "&lt;script&gt;alert(1)&lt;/script&gt;" in page
+        assert "<b>negrito</b>" not in page
+        assert "<img" not in page
 
 
 def test_a_config_with_too_many_errors_is_flagged(world: Path) -> None:  # noqa: F811

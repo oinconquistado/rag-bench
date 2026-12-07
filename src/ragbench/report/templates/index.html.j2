@@ -34,7 +34,7 @@
 </head>
 <body>
 <h1>rag-bench: comparação de configurações de RAG</h1>
-<p class="meta">Execução <code>{{ run_id }}</code> · {{ created_at }} · split <code>{{ split }}</code> · {{ questions }} perguntas · estágio {{ stage }}</p>
+<p class="meta">Execução <code>{{ run_id }}</code> · {{ created_at }} · split <code>{{ split }}</code> · {{ questions }} perguntas · estágio {{ stage }}{% if playground %} · <a href="playground.html">playground: todas as respostas, pergunta a pergunta</a>{% endif %}</p>
 
 <h2>Resumo</h2>
 <p class="headline">{{ headline }}</p>

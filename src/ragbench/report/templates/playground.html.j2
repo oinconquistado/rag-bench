@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>rag-bench · playground · {{ run_id }}</title>
+<style>
+  :root { color-scheme: light dark; --line: rgba(127,127,127,.35); --hit: #257de0; --mark: rgba(242,166,0,.35); }
+  body { margin: 0 auto; max-width: 1100px; padding: 24px; font: 15px/1.5 system-ui, sans-serif; }
+  details { border-bottom: 1px solid var(--line); padding: 8px 0; } summary { cursor: pointer; }
+  .sides { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+  .side { border: 1px solid var(--line); border-radius: 8px; padding: 10px; overflow-wrap: anywhere; }
+  .answer { white-space: pre-wrap; }
+  .passage { white-space: pre-wrap; font-size: .8rem; border-left: 3px solid var(--line); padding-left: 6px; margin: 6px 0; }
+  .passage.hit { border-left-color: var(--hit); }
+  mark { background: var(--mark); color: inherit; }
+  .note { opacity: .7; font-size: .85rem; } .error { color: #b54708; }
+</style>
+</head>
+<body>
+<h1>Playground estático</h1>
+<p class="note">Execução <code>{{ run_id }}</code>. Cada pergunta do conjunto avaliado com a resposta de cada configuração (da melhor para a pior no ranking), os trechos recuperados e a nota de qualidade. Trechos com borda azul cobrem a evidência; o texto da evidência está destacado. <a href="index.html">Voltar ao relatório</a>. Demonstração técnica; não é aconselhamento jurídico.</p>
+{% for q in questions %}
+<details>
+  <summary><code>{{ q.question_id }}</code> · {{ q.category }} · {{ q.question }}</summary>
+  <p><strong>Resposta esperada:</strong> {{ q.expected }}</p>
+  <div class="sides">
+    {% for side in q.sides %}
+    <div class="side">
+      <p><strong>{{ side.config_id }}</strong> · qualidade {{ side.quality }}{% if side.errors %} · <span class="error">{{ side.errors }}</span>{% endif %}</p>
+      <p class="answer">{{ side.answer }}</p>
+      <details><summary class="note">{{ side.passages|length }} trechos</summary>
+      {% for p in side.passages %}
+      <div class="passage{{ ' hit' if p.covers_evidence }}"><span class="note">{{ loop.index }}. {{ p.doc }} [{{ p.start }}:{{ p.end }}] · {{ p.score }}</span>
+{% for text, is_evidence in p.segments %}{% if is_evidence %}<mark>{{ text }}</mark>{% else %}{{ text }}{% endif %}{% endfor %}</div>
+      {% endfor %}
+      </details>
+    </div>
+    {% endfor %}
+  </div>
+</details>
+{% endfor %}
+</body>
+</html>

@@ -48,3 +48,9 @@ def test_the_experiment_file_loads() -> None:
     assert len(grid.run_configs()) == 8
     assert grid.shortlist is not None
     assert grid.shortlist.split == "dev"
+
+
+@pytest.mark.parametrize("name", ["a/b", "../x", "v1.2", "", "-x"])
+def test_a_grid_name_is_a_plain_run_id_part(name: str) -> None:
+    with pytest.raises(ValidationError):
+        GridConfig.model_validate({**GRID, "name": name})

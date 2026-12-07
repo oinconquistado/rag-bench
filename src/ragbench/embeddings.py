@@ -2,6 +2,7 @@
 
 import hashlib
 import sqlite3
+import threading
 from array import array
 from collections.abc import Sequence
 from pathlib import Path
@@ -75,6 +76,7 @@ class CachedEmbedder:
     """SQLite cache keyed by (model, kind, sha256(text)); only misses reach the embedder.
 
     Vectors are stored as float64, so a cached vector is bit-identical to a fresh one.
+    Safe to share between threads: one call at a time (the API serves requests on a pool).
     """
 
     def __init__(self, inner: Embedder, path: Path) -> None:
@@ -83,13 +85,18 @@ class CachedEmbedder:
         self.hits = 0
         self.misses = 0
         path.parent.mkdir(parents=True, exist_ok=True)
-        self._db = sqlite3.connect(path)
+        self._lock = threading.Lock()
+        self._db = sqlite3.connect(path, check_same_thread=False)
         self._db.execute(
             "CREATE TABLE IF NOT EXISTS embeddings (model TEXT, kind TEXT, sha256 TEXT,"
             " vector BLOB, PRIMARY KEY (model, kind, sha256))"
         )
 
     def embed(self, texts: Sequence[str], kind: Kind) -> list[list[float]]:
+        with self._lock:
+            return self._embed(texts, kind)
+
+    def _embed(self, texts: Sequence[str], kind: Kind) -> list[list[float]]:
         keys = [hashlib.sha256(t.encode()).hexdigest() for t in texts]
         found = self._lookup(kind, set(keys))
         missing = list(dict.fromkeys(k for k in keys if k not in found))
@@ -108,7 +115,8 @@ class CachedEmbedder:
         return [found[k] for k in keys]
 
     def rows(self) -> int:
-        return int(self._db.execute("SELECT count(*) FROM embeddings").fetchone()[0])
+        with self._lock:
+            return int(self._db.execute("SELECT count(*) FROM embeddings").fetchone()[0])
 
     def _lookup(self, kind: Kind, keys: set[str]) -> dict[str, list[float]]:
         found: dict[str, list[float]] = {}
