@@ -18,10 +18,12 @@ uv run gate --tier T2         # guards, ruff, mypy, testes unitários afetados
 
 - Fase 0: fundação — uv, ruff, mypy, pytest, script de gates, guards, `Settings`, pgvector local, CI.
 - Fase 1: ingestão (`.md`, `.txt`, `.html`), normalização, `FixedChunker` com offsets, corpus do CDC, `ragbench ingest --dry-run`.
+- Fase 2: embeddings (e5 local ou API compatível com OpenAI) com cache SQLite, pgvector (HNSW, cosseno) e store em memória, guard do banco, `ragbench index`.
 
 ## Measurement changelog
 
 - Fase 1: normalização do texto e regras de corte do `FixedChunker` definidas (ADR 0001). Ainda sem `METRICS_VERSION` nem execuções; nenhum número muda.
+- Fase 2: modelo de embeddings padrão, prefixos do e5, busca por cosseno com HNSW (`ef_search = 400`) (ADR 0003). Sem execuções; nenhum número muda.
 
 ## Lessons learned
 

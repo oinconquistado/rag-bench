@@ -23,8 +23,11 @@ Unit tests (default, `uv run pytest`) run with internet sockets disabled by `pyt
 - `test_file_size.py`: no `.py` file in `src/` or `tests/` over 300 lines.
 - `test_agents_size.py`: `AGENTS.md` at most 300 lines and 24 KiB.
 - `test_socket_guard.py`: a unit test cannot open an internet socket; an integration test can.
+- `test_db_and_sdk_imports.py`: `psycopg`/`pgvector` only in `store/pgvector.py` (connecting once, after the guard); `openai` only in `embeddings.py` and `llm.py`.
+
+The T3 and T4 gates run the integration suite: `docker compose up -d` first.
 
 ## Workflows
 
-- `ci.yml` — every push and PR: `uv sync --locked` then `uv run gate --tier T2` (no network, no models). Least privilege (`contents: read`); actions pinned by commit SHA with the tag in a comment.
+- `ci.yml` — every push and PR, two jobs. `checks`: `uv sync --locked` then `uv run gate --tier T2` (no network, no models). `integration`: a `pgvector/pgvector:pg17` service container on `localhost:5432` and `uv run pytest -m integration`, with the Hugging Face cache kept by `actions/cache`. Least privilege (`contents: read`); actions pinned by commit SHA with the tag in a comment.
 - `eval-smoke.yml`, `eval-full.yml` — SPEC Phase 10, shaped by `docs/adr/0002-free-tier-infrastructure.md`: free tier only, two-stage grid, opt-in daily resumable full run.

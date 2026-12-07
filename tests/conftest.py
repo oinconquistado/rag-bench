@@ -5,6 +5,10 @@ tests marked `integration` or `eval` are the only ones allowed to reach the netw
 """
 
 import pytest
+from hypothesis import settings
+
+settings.register_profile("ragbench", derandomize=True, deadline=None)
+settings.load_profile("ragbench")
 
 pytest_plugins = ["pytester"]
 

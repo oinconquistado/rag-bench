@@ -20,3 +20,4 @@ site/
 .env
 .env.*
 !.env.example
+.hypothesis/
