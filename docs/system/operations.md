@@ -16,7 +16,7 @@ A pytest step that collects nothing (exit code 5) is **N/A** with its reason onl
 
 ## Test markers
 
-Unit tests (default, `uv run pytest`) run with internet sockets disabled by `pytest-socket`; `tests/conftest.py` re-enables them only for tests marked `integration` or `eval`. Markers: `integration` (pgvector from docker compose), `eval` (real models, costs calls), `smoke` (the 15-question eval smoke), `report` (template tests).
+Unit tests (default, `uv run pytest`) run from an empty temporary working directory with the project's env variables cleared (`tests/unit/conftest.py`), so a local `.env` never leaks in, and with Python internet sockets disabled by `pytest-socket` (C extensions such as libpq bypass it: unit tests must use `MemoryStore`, never `PgVectorStore`); `tests/conftest.py` re-enables them only for tests marked `integration` or `eval`. Markers: `integration` (pgvector from docker compose), `eval` (real models, costs calls), `smoke` (the 15-question eval smoke), `report` (template tests).
 
 ## Guards (`tests/quality/`)
 

@@ -5,7 +5,7 @@ from collections.abc import Sequence
 
 from ragbench.chunking import Chunk
 from ragbench.config import IndexConfig
-from ragbench.store.base import ScoredChunk
+from ragbench.store.base import IndexMissing, ScoredChunk
 
 
 class MemoryStore:
@@ -22,7 +22,9 @@ class MemoryStore:
         return len(table) - before
 
     def search(self, index: IndexConfig, vector: Sequence[float], top_k: int) -> list[ScoredChunk]:
-        table = self._tables.get(index.table_name, {})
+        if index.table_name not in self._tables:
+            raise IndexMissing(index.table_name)
+        table = self._tables[index.table_name]
         scored = [ScoredChunk(chunk, _cosine(vector, v)) for chunk, v in table.values()]
         scored.sort(key=lambda s: (-s.score, s.chunk.chunk_id))
         return scored[:top_k]

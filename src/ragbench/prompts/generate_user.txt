@@ -1,0 +1,5 @@
+Trechos da base:
+
+$passages
+
+Pergunta do cliente: $question

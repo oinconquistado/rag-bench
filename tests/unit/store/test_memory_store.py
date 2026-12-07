@@ -1,7 +1,10 @@
 """The in-memory store: exact cosine search, used by unit tests and as the reference."""
 
+import pytest
+
 from ragbench.chunking import Chunk
 from ragbench.config import IndexConfig
+from ragbench.store.base import IndexMissing
 from ragbench.store.memory import MemoryStore
 
 INDEX = IndexConfig(chunk_size=500, overlap=0, embedding_model="fake")
@@ -42,4 +45,5 @@ def test_indexes_are_kept_apart() -> None:
     store = MemoryStore()
     other = IndexConfig(chunk_size=1000, overlap=0, embedding_model="fake")
     store.add(INDEX, [chunk(0)], [[1, 0]])
-    assert store.search(other, [1, 0], top_k=3) == []
+    with pytest.raises(IndexMissing):
+        store.search(other, [1, 0], top_k=3)

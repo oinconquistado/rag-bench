@@ -6,6 +6,12 @@ from typing import Protocol
 
 from ragbench.chunking import Chunk
 from ragbench.config import IndexConfig
+from ragbench.errors import RagbenchError
+
+
+class IndexMissing(RagbenchError):
+    def __init__(self, table: str) -> None:
+        super().__init__("index_missing", f"{table} does not exist; build it with ragbench index")
 
 
 @dataclass(frozen=True)
@@ -22,7 +28,10 @@ class VectorStore(Protocol):
         ...
 
     def search(self, index: IndexConfig, vector: Sequence[float], top_k: int) -> list[ScoredChunk]:
-        """The top_k closest chunks, by descending cosine, ties by chunk id."""
+        """The top_k closest chunks, by descending cosine, ties by chunk id.
+
+        Raises IndexMissing when the index was never built.
+        """
         ...
 
     def chunk_ids(self, index: IndexConfig) -> set[str]:

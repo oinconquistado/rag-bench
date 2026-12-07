@@ -1,4 +1,4 @@
-"""Building an index for an IndexConfig (retrieve() joins in Phase 3)."""
+"""Building an index for an IndexConfig and retrieving passages from it."""
 
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -6,12 +6,14 @@ from dataclasses import dataclass
 from ragbench.chunking import FixedChunker
 from ragbench.config import IndexConfig
 from ragbench.embeddings import CachedEmbedder
+from ragbench.errors import RagbenchError
 from ragbench.ingest import Document
-from ragbench.store.base import VectorStore
+from ragbench.store.base import ScoredChunk, VectorStore
 
 
-class StaleIndex(Exception):
-    code = "index_stale"
+class StaleIndex(RagbenchError):
+    def __init__(self, detail: str) -> None:
+        super().__init__("index_stale", detail)
 
 
 @dataclass(frozen=True)
@@ -36,3 +38,11 @@ def build_index(
     vectors = embedder.embed([c.text for c in chunks], "passage")
     added = store.add(index, chunks, vectors)
     return IndexReport(len(chunks), embedder.misses - misses_before, added)
+
+
+def retrieve(
+    question: str, index: IndexConfig, embedder: CachedEmbedder, store: VectorStore, top_k: int
+) -> list[ScoredChunk]:
+    """The top_k passages closest to the question (embedded as a query)."""
+    (vector,) = embedder.embed([question], "query")
+    return store.search(index, vector, top_k)

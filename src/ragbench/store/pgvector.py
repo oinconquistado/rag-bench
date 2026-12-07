@@ -12,7 +12,8 @@ from psycopg import sql
 
 from ragbench.chunking import Chunk
 from ragbench.config import IndexConfig
-from ragbench.store.base import ScoredChunk
+from ragbench.errors import RagbenchError
+from ragbench.store.base import IndexMissing, ScoredChunk
 from ragbench.store.guard import check_database_url, check_table_name
 
 CONNECT_TIMEOUT_SECONDS = 5
@@ -22,7 +23,12 @@ HNSW_EF_SEARCH = 400  # >= the largest table we search, so HNSW returns the exac
 class PgVectorStore:
     def __init__(self, url: str) -> None:
         check_database_url(url)
-        self._conn = psycopg.connect(url, autocommit=True, connect_timeout=CONNECT_TIMEOUT_SECONDS)
+        try:
+            self._conn = psycopg.connect(
+                url, autocommit=True, connect_timeout=CONNECT_TIMEOUT_SECONDS
+            )
+        except psycopg.OperationalError:
+            raise RagbenchError("db_unreachable", "is `docker compose up -d` running?") from None
         self._conn.execute("CREATE EXTENSION IF NOT EXISTS vector")
         register_vector(self._conn)
         self._conn.execute(sql.SQL("SET hnsw.ef_search = {}").format(HNSW_EF_SEARCH))
@@ -51,13 +57,16 @@ class PgVectorStore:
 
     def search(self, index: IndexConfig, vector: Sequence[float], top_k: int) -> list[ScoredChunk]:
         query = np.asarray(vector, dtype=np.float32)
-        rows = self._conn.execute(
-            sql.SQL(
-                "SELECT id, doc_id, start_offset, end_offset, text, embedding <=> %s AS distance"
-                " FROM {} ORDER BY embedding <=> %s LIMIT %s"
-            ).format(self._table(index)),
-            (query, query, top_k),
-        ).fetchall()
+        try:
+            rows = self._conn.execute(
+                sql.SQL(
+                    "SELECT id, doc_id, start_offset, end_offset, text,"
+                    " embedding <=> %s AS distance FROM {} ORDER BY embedding <=> %s LIMIT %s"
+                ).format(self._table(index)),
+                (query, query, top_k),
+            ).fetchall()
+        except psycopg.errors.UndefinedTable:
+            raise IndexMissing(index.table_name) from None
         scored = [ScoredChunk(Chunk(r[1], r[2], r[3], r[4]), 1.0 - float(r[5])) for r in rows]
         scored.sort(key=lambda s: (-s.score, s.chunk.chunk_id))
         return scored

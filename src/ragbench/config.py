@@ -33,6 +33,16 @@ class Settings(BaseSettings):
         return self
 
 
+class GeneratorConfig(BaseModel):
+    """How answers are generated: the grid's `generator` entry."""
+
+    model_config = ConfigDict(frozen=True)
+
+    model: str
+    temperature: float = 0.0
+    max_tokens: int = 512
+
+
 class IndexConfig(BaseModel):
     """What determines an index: reused across every top-k of the grid."""
 
