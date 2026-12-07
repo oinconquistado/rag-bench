@@ -1,0 +1,25 @@
+"""The one vocabulary of error codes. Errors carry a code, never a provider's prose."""
+
+from typing import Literal
+
+ErrorCode = Literal[
+    "config_missing",
+    "db_target_refused",
+    "db_unreachable",
+    "index_missing",
+    "index_stale",
+    "llm_auth",
+    "llm_bad_request",
+    "llm_connection",
+    "llm_rate_limited",
+    "llm_server_error",
+    "llm_timeout",
+]
+
+
+class RagbenchError(Exception):
+    """Base error: `code` is the stable token; `detail` is our own text, never echoed input."""
+
+    def __init__(self, code: ErrorCode, detail: str = "") -> None:
+        super().__init__(f"{code}: {detail}" if detail else code)
+        self.code: ErrorCode = code

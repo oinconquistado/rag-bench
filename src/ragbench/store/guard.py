@@ -10,13 +10,16 @@ import os
 import re
 from urllib.parse import parse_qs, urlsplit
 
+from ragbench.errors import RagbenchError
+
 LOCAL_HOSTS = frozenset({"localhost", "127.0.0.1", "::1", "postgres"})  # postgres: CI service
 SCHEMES = ("postgresql", "postgres")
 TABLE_NAME = re.compile(r"^rb_[a-z0-9_]*[a-z0-9]$")
 
 
-class DatabaseTargetRefused(Exception):
-    code = "db_target_refused"
+class DatabaseTargetRefused(RagbenchError):
+    def __init__(self, detail: str) -> None:
+        super().__init__("db_target_refused", detail)
 
 
 def _url_hosts(netloc: str) -> list[str]:

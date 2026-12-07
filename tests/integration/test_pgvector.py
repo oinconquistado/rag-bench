@@ -6,6 +6,7 @@ from ragbench.config import IndexConfig
 from ragbench.embeddings import CachedEmbedder
 from ragbench.ingest import Document
 from ragbench.retrieval import build_index
+from ragbench.store.base import IndexMissing
 from ragbench.store.memory import MemoryStore
 from ragbench.store.pgvector import PgVectorStore
 
@@ -21,6 +22,13 @@ QUESTIONS = [
     "garantia contratual",
     "superendividamento",
 ]
+
+
+def test_a_missing_index_is_reported(pg: PgVectorStore) -> None:
+    never_built = IndexConfig(chunk_size=7, overlap=0, embedding_model="never-built")
+    with pytest.raises(IndexMissing):
+        pg.search(never_built, [0.0] * 384, top_k=1)
+    assert pg.chunk_ids(never_built) == set()
 
 
 def test_an_obvious_question_finds_its_article(

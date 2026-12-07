@@ -7,9 +7,10 @@ import typer
 
 from ragbench import factory
 from ragbench.chunking import FixedChunker
-from ragbench.config import IndexConfig, Settings
+from ragbench.config import GeneratorConfig, IndexConfig, Settings
+from ragbench.generate import generate
 from ragbench.ingest import load_corpus
-from ragbench.retrieval import StaleIndex, build_index
+from ragbench.retrieval import StaleIndex, build_index, retrieve
 
 app = typer.Typer(no_args_is_help=True, help="rag-bench: a ruler for RAG.")
 
@@ -70,3 +71,30 @@ def index(
     typer.echo(f"chunks: {report.chunks}")
     typer.echo(f"newly embedded: {report.embedded}")
     typer.echo(f"added: {report.added}")
+
+
+@app.command()
+def ask(
+    question: Annotated[str, typer.Argument(help="The question, in Portuguese.")],
+    chunk_size: Annotated[int, typer.Option(help="Chunk size of the index.")] = 1000,
+    overlap: Annotated[int, typer.Option(help="Overlap of the index.")] = 0,
+    top_k: Annotated[int, typer.Option(help="Passages to retrieve.")] = 5,
+    cache: Annotated[Path, typer.Option(help="Embedding cache.")] = factory.EMBEDDING_CACHE,
+) -> None:
+    """Answer one question from an index and show the passages it used."""
+    settings = Settings()
+    config = IndexConfig(
+        chunk_size=chunk_size, overlap=overlap, embedding_model=settings.embed_model
+    )
+    llm = factory.llm_client(settings)
+    assert settings.gen_model is not None  # checked by llm_client
+    hits = retrieve(
+        question, config, factory.embedder(settings, cache), factory.open_store(settings), top_k
+    )
+    answer = generate(question, hits, llm, GeneratorConfig(model=settings.gen_model))
+    typer.echo(answer.text)
+    typer.echo("")
+    for n, hit in enumerate(hits, start=1):
+        chunk = hit.chunk
+        typer.echo(f"[{n}] {chunk.doc_id} {chunk.start}-{chunk.end} score={hit.score:.3f}")
+        typer.echo(f"    {chunk.text.strip()}")
