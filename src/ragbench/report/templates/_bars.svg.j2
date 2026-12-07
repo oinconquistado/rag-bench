@@ -1,0 +1,27 @@
+{# Horizontal bars, 0..1, with 95% error bars. Expects `chart` and `title`. #}
+<svg xmlns="http://www.w3.org/2000/svg" class="chart" viewBox="0 0 {{ chart.width }} {{ chart.height }}" role="img" aria-label="{{ title }}">
+  <style>
+    .chart text { font: 12px system-ui, sans-serif; fill: var(--text-secondary, #666666); }
+    .chart .label { fill: var(--text-primary, #191919); }
+    .chart .grid { stroke: var(--grid, #e5e5e5); stroke-width: 1; }
+    .chart .bar { fill: var(--series-1, #257de0); }
+    .chart .err { stroke: var(--text-primary, #191919); stroke-width: 2; }
+  </style>
+  {% for x, tick in chart.ticks %}
+  <line class="grid" x1="{{ '%.1f'|format(x) }}" x2="{{ '%.1f'|format(x) }}" y1="12" y2="{{ chart.height - 20 }}"/>
+  <text x="{{ '%.1f'|format(x) }}" y="{{ chart.height - 6 }}" text-anchor="middle">{{ tick }}</text>
+  {% endfor %}
+  {% for bar in chart.bars %}
+  <g>
+    <title>{{ bar.label }}: {{ bar.value }}{% if bar.low_x is not none %} (IC 95% na barra preta){% endif %}</title>
+    <text class="label" x="{{ chart.plot_left - 8 }}" y="{{ '%.1f'|format(bar.y + 15) }}" text-anchor="end">{{ bar.label }}</text>
+    <rect class="bar" x="{{ bar.x0 }}" y="{{ '%.1f'|format(bar.y + 6) }}" width="{{ '%.1f'|format(bar.width) }}" height="12" rx="4"/>
+    {% if bar.low_x is not none %}
+    <line class="err" x1="{{ '%.1f'|format(bar.low_x) }}" x2="{{ '%.1f'|format(bar.high_x) }}" y1="{{ '%.1f'|format(bar.y + 12) }}" y2="{{ '%.1f'|format(bar.y + 12) }}"/>
+    <line class="err" x1="{{ '%.1f'|format(bar.low_x) }}" x2="{{ '%.1f'|format(bar.low_x) }}" y1="{{ '%.1f'|format(bar.y + 6) }}" y2="{{ '%.1f'|format(bar.y + 18) }}"/>
+    <line class="err" x1="{{ '%.1f'|format(bar.high_x) }}" x2="{{ '%.1f'|format(bar.high_x) }}" y1="{{ '%.1f'|format(bar.y + 6) }}" y2="{{ '%.1f'|format(bar.y + 18) }}"/>
+    {% endif %}
+    <text x="{{ '%.1f'|format((bar.high_x if bar.high_x is not none else bar.x0 + bar.width) + 6) }}" y="{{ '%.1f'|format(bar.y + 15) }}">{{ bar.value }}</text>
+  </g>
+  {% endfor %}
+</svg>

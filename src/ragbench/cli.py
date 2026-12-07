@@ -11,6 +11,7 @@ from ragbench.config import GeneratorConfig, IndexConfig, Settings, load_grid
 from ragbench.errors import RagbenchError
 from ragbench.generate import generate
 from ragbench.ingest import load_corpus
+from ragbench.report import build_report
 from ragbench.retrieval import build_index, retrieve
 from ragbench.runner import RunDeps, RunOptions, Stage, resume_run, start_run
 
@@ -147,3 +148,17 @@ def run(
     if outcome.status == "stopped":
         typer.echo(f"resume with: ragbench run {grid_file} --resume {outcome.run_dir.name}")
         raise typer.Exit(code=3)
+
+
+@app.command()
+def report(
+    run_dir: Annotated[Path, typer.Argument(help="A completed run, e.g. runs/<id>.")],
+    out: Annotated[Path, typer.Option(help="Where the site is written.")] = Path("site"),
+) -> None:
+    """Build the static report (index.html, summary.md, quality.svg) from a run's files."""
+    try:
+        written = build_report(run_dir, out)
+    except RagbenchError as error:
+        fail(error)
+    for path in written:
+        typer.echo(f"wrote {path}")

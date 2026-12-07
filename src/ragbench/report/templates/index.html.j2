@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self'">
+<title>rag-bench · {{ run_id }}</title>
+<style>
+  :root { color-scheme: light; --surface-1: #ffffff; --surface-2: #f6f6f6; --text-primary: #191919;
+    --text-secondary: #666666; --grid: #e5e5e5; --muted: #8c8c8c; --series-1: #257de0;
+    --mark: #fff1c2; --warn: #b54708; }
+  @media (prefers-color-scheme: dark) { :root { color-scheme: dark; --surface-1: #191919;
+    --surface-2: #232323; --text-primary: #efefef; --text-secondary: #9c9c9c; --grid: #333333;
+    --muted: #7a7a7a; --series-1: #338ced; --mark: #5c4a12; --warn: #f79009; } }
+  body { margin: 0 auto; max-width: 960px; padding: 24px; font: 15px/1.5 system-ui, sans-serif;
+    background: var(--surface-1); color: var(--text-primary); }
+  h1 { font-size: 1.5rem; margin-bottom: 0; } h2 { margin-top: 2.5rem; font-size: 1.2rem; }
+  .meta, .note { color: var(--text-secondary); font-size: 0.9rem; }
+  .headline { font-size: 1.1rem; padding: 12px 16px; background: var(--surface-2); border-radius: 8px; }
+  .warning { color: var(--warn); font-weight: 600; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--grid); vertical-align: top; }
+  th { color: var(--text-secondary); font-weight: 600; }
+  .chart { width: 100%; height: auto; }
+  .sides { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .side { background: var(--surface-2); border-radius: 8px; padding: 12px; overflow-wrap: anywhere; }
+  .answer { white-space: pre-wrap; }
+  details { margin: 8px 0; } summary { cursor: pointer; }
+  .passage { white-space: pre-wrap; font-size: 0.85rem; border-left: 3px solid var(--grid); padding-left: 8px; margin: 8px 0; }
+  .passage.hit { border-left-color: var(--series-1); }
+  mark { background: var(--mark); color: inherit; }
+  code { font-size: 0.85rem; }
+</style>
+</head>
+<body>
+<h1>rag-bench: comparação de configurações de RAG</h1>
+<p class="meta">Execução <code>{{ run_id }}</code> · {{ created_at }} · split <code>{{ split }}</code> · {{ questions }} perguntas · estágio {{ stage }}</p>
+
+<h2>Resumo</h2>
+<p class="headline">{{ headline }}</p>
+{% if flagged %}
+<p class="warning">⚠ Mais de 5% de erros em: {{ flagged|join(", ") }}. As médias dessas configurações cobrem menos perguntas.</p>
+{% endif %}
+<p class="note">Intervalos de confiança de 95% por bootstrap sobre as perguntas (1000 reamostragens, semente fixa). Com cerca de 70 perguntas, diferenças de 2 a 3 pontos costumam ser ruído: só uma diferença cujo intervalo pareado exclui o zero é tratada como vitória.</p>
+
+{% if quality_chart %}
+<h2>Qualidade por configuração</h2>
+<p class="note">{{ formula }}</p>
+{% with chart = quality_chart, title = "Qualidade por configuração, com IC 95%" %}{% include "_bars.svg.j2" %}{% endwith %}
+<table>
+  <tr><th>Configuração</th>{% for m, label in metric_labels.items() %}<th>{{ label }}</th>{% endfor %}<th>Erros</th></tr>
+  {% for config, a in answers.items() %}
+  <tr><td><code>{{ config }}</code></td>{% for m in metric_labels %}<td>{{ a.metrics[m] }}</td>{% endfor %}
+    <td>{{ a.errors }} de {{ a.n }} ({{ a.error_rate }}%){% if a.flagged %} <span class="warning">⚠</span>{% endif %}</td></tr>
+  {% endfor %}
+</table>
+{% endif %}
+
+<h2>Recuperação (estágio 1, recall@k no split {{ split }})</h2>
+{% with chart = retrieval_chart, title = "Recall@k por configuração, com IC 95%" %}{% include "_bars.svg.j2" %}{% endwith %}
+
+{% if pareto[0] %}
+<h2>Pareto qualidade × custo</h2>
+<p class="note">Pontos cheios (★) formam a fronteira: nenhuma outra configuração é ao mesmo tempo melhor e mais barata. Custo = {{ pareto[1] }}; o custo dos juízes não entra (é o custo da régua, não do bot).</p>
+{% with scatter = pareto[0] %}{% include "_pareto.svg.j2" %}{% endwith %}
+{% endif %}
+
+{% if categories %}
+<h2>Qualidade por categoria</h2>
+<table>
+  <tr><th>Configuração</th>{% for label in category_labels %}<th>{{ label }}</th>{% endfor %}</tr>
+  {% for row in categories %}
+  <tr><td><code>{{ row.config_id }}</code></td>{% for cell in row.cells %}<td>{{ cell }}</td>{% endfor %}</tr>
+  {% endfor %}
+</table>
+{% endif %}
+
+{% if comparison and quality_chart %}
+<h2>Divergências entre {{ comparison.first }} e {{ comparison.second }}</h2>
+{% set shown, omitted = divergences %}
+{% if shown %}
+<p class="note">Perguntas em que a qualidade das duas primeiras difere em 0,5 ou mais, ou em que uma delas teve erro, da maior diferença para a menor{% if omitted %} ({{ omitted }} outras omitidas){% endif %}. Trechos com borda azul cobrem a evidência; o texto da evidência está destacado.</p>
+{% for d in shown %}
+<details>
+  <summary><code>{{ d.question_id }}</code> · {{ d.category }} · {{ d.question }}</summary>
+  <p><strong>Resposta esperada:</strong> {{ d.expected }}</p>
+  {% if d.key_points %}<ul>{% for point in d.key_points %}<li>{{ point }}</li>{% endfor %}</ul>{% endif %}
+  <div class="sides">
+    {% for side in d.sides %}
+    <div class="side">
+      <p><strong>{{ side.config_id }}</strong> · qualidade {{ side.quality }}{% if side.errors %} · <span class="warning">{{ side.errors }}</span>{% endif %}</p>
+      <p class="answer">{{ side.answer }}</p>
+      {% for p in side.passages %}
+      <div class="passage{{ ' hit' if p.covers_evidence }}"><span class="note">{{ loop.index }}. {{ p.doc }} [{{ p.start }}:{{ p.end }}] · {{ p.score }}</span>
+{% for text, is_evidence in p.segments %}{% if is_evidence %}<mark>{{ text }}</mark>{% else %}{{ text }}{% endif %}{% endfor %}</div>
+      {% endfor %}
+    </div>
+    {% endfor %}
+  </div>
+</details>
+{% endfor %}
+{% else %}
+<p class="note">Nenhuma pergunta com diferença de qualidade de 0,5 ou mais.</p>
+{% endif %}
+{% endif %}
+
+<h2>Confiabilidade do juiz</h2>
+{% if agreement %}
+<p>O juiz concorda com a avaliação humana em {{ agreement.percent }} dos casos (κ = {{ agreement.kappa }}, {{ agreement.n }} amostras).</p>
+{% else %}
+<p class="note">Ainda não medida: a concordância entre o juiz e rótulos humanos (kappa de Cohen) entra na Fase 8.</p>
+{% endif %}
+
+<h2>Manifesto</h2>
+<table>
+  <tr><th>METRICS_VERSION</th><td>{{ manifest.metrics_version }}</td></tr>
+  {% for role, model in manifest.models.items() %}<tr><th>Modelo ({{ role }})</th><td><code>{{ model }}</code></td></tr>{% endfor %}
+  <tr><th>Commit</th><td><code>{{ manifest.git_sha }}</code>{% if manifest.git_dirty %} <span class="warning">(com alterações não commitadas)</span>{% endif %}</td></tr>
+  <tr><th>Sessões</th><td>{{ manifest.sessions }}</td></tr>
+  <tr><th>Shortlist</th><td>{{ manifest.shortlist|join(", ") }}</td></tr>
+  <tr><th>Hash da medição</th><td><code>{{ manifest.measurement_hash }}</code></td></tr>
+  <tr><th>Hash da grade</th><td><code>{{ manifest.grid_hash }}</code></td></tr>
+  {% for lib, version in manifest.libraries.items() %}<tr><th>{{ lib }}</th><td>{{ version }}</td></tr>{% endfor %}
+</table>
+<p class="note">Demonstração técnica; não é aconselhamento jurídico.</p>
+</body>
+</html>

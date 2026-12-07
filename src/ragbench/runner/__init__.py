@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal
 
+from ragbench import runfiles as files
 from ragbench.config import GridConfig
 from ragbench.embeddings import CachedEmbedder
 from ragbench.errors import ErrorCode, RagbenchError
@@ -15,9 +16,13 @@ from ragbench.golden import Question, evaluation_set, load_golden
 from ragbench.ingest import Document, load_corpus
 from ragbench.llm import LLMClient
 from ragbench.metrics import METRICS_VERSION
-from ragbench.metrics.aggregate import summarize_answers, summarize_retrieval
+from ragbench.metrics.aggregate import (
+    rank_answers,
+    rank_retrieval,
+    summarize_answers,
+    summarize_retrieval,
+)
 from ragbench.metrics.judge import Judge
-from ragbench.runner import files
 from ragbench.runner.manifest import environment, measurement_hash, new_manifest
 from ragbench.runner.stage1 import run_retrieval, shortlist
 from ragbench.runner.units import UnitPending, evaluate_unit
@@ -173,8 +178,11 @@ def _execute(
             "split": manifest["split"],
             "question_ids": manifest["question_ids"],
             "shortlist": manifest["shortlist"],
-            "retrieval": summarize_retrieval(retrieval),
-            "answers": summarize_answers(results, grid.model_dump(mode="json")["pricing"]),
+            "retrieval": summarize_retrieval(retrieval, grid.seed),
+            "answers": summarize_answers(results, grid.model_dump(mode="json")["pricing"],
+                                         grid.seed),
+            "ranking": rank_answers(results, grid.seed) if results
+            else rank_retrieval(retrieval, manifest["split"], grid.seed),
         })  # fmt: skip
     return RunOutcome(run_dir, status, code, done, units_total, calls)
 

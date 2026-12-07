@@ -8,7 +8,7 @@ from ragbench.config import GridConfig, IndexConfig, RunConfig
 from ragbench.embeddings import CachedEmbedder
 from ragbench.golden import Question, locate_evidence
 from ragbench.ingest import Document
-from ragbench.metrics.retrieval import Span, retrieval_scores
+from ragbench.metrics.retrieval import Span, covers, retrieval_scores
 from ragbench.retrieval import build_index, retrieve
 from ragbench.store.base import VectorStore
 
@@ -45,6 +45,7 @@ def run_retrieval(
                         "split": q.split,
                         "category": q.category,
                         "answerable": q.answerable,
+                        "evidence": [vars(e) for e in evidence[q.id]],
                         "retrieved": [
                             {
                                 "chunk_id": h.chunk.chunk_id,
@@ -52,8 +53,11 @@ def run_retrieval(
                                 "start": h.chunk.start,
                                 "end": h.chunk.end,
                                 "score": h.score,
+                                "covers_evidence": any(
+                                    covers(span, e, grid.coverage_threshold) for e in evidence[q.id]
+                                ),
                             }
-                            for h in top
+                            for h, span in zip(top, spans, strict=True)
                         ],
                         "retrieval": None if scores is None else vars(scores),
                     }

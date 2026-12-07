@@ -74,7 +74,14 @@ def evaluate_unit(
         "split": question.split,
         "category": question.category,
         "answerable": question.answerable,
-        "retrieved": retrieval_row["retrieved"],
+        "question": question.question,
+        "expected_answer": question.expected_answer,
+        "key_points": question.key_points,
+        "evidence": retrieval_row["evidence"],
+        "retrieved": [
+            {**r, "text": h.chunk.text}
+            for r, h in zip(retrieval_row["retrieved"], hits, strict=True)
+        ],
         "context_chars": sum(len(h.chunk.text) for h in hits),
     }
     metrics = applicable_metrics(question)

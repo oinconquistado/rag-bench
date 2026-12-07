@@ -20,6 +20,7 @@ ErrorCode = Literal[
     "llm_server_error",
     "llm_timeout",
     "llm_truncated",
+    "run_incomplete",
     "run_mismatch",
     "run_not_found",
 ]

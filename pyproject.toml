@@ -5,6 +5,7 @@ description = "A ruler for RAG: retrieval and answer quality measured with confi
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "httpx2>=2.18.1",
+    "jinja2>=3.1.6",
     "numpy>=2.5.5",
     "openai>=1.55",
     "pgvector>=0.3",

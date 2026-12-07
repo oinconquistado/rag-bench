@@ -1,12 +1,16 @@
 """The runner end to end with fakes: stages, shortlist, budget, rows, breaker, resume."""
 
+import json
+import re
 from pathlib import Path
 
 import pytest
 
 from ragbench.errors import RagbenchError
+from ragbench.generate import ABSTENTION
+from ragbench.prompts import load
+from ragbench.runfiles import read_json, read_rows
 from ragbench.runner import RunOptions, resume_run, start_run
-from ragbench.runner.files import read_json, read_rows
 from tests.fakes import FakeLLM
 from tests.unit.runner.conftest import GOLDEN, failing_after, make_deps, make_grid, respond
 
@@ -115,6 +119,53 @@ def test_one_row_per_question_and_config(world: Path) -> None:
     assert refused["scores"]["correct_abstention"] == 1.0
     assert refused["scores"]["faithfulness"] is None
     assert refused["judges"]["coverage"] is None
+
+
+def test_the_summary_ranks_with_intervals(world: Path) -> None:
+    outcome = start_run(make_grid(world), make_deps(world), world / "runs", RunOptions())
+    summary = read_json(outcome.run_dir / "summary.json")
+    ranking = summary["ranking"]
+    assert ranking["by"] == "quality"
+    assert len(ranking["order"]) == 2
+    assert ranking["comparison"]["verdict"] in {"venceu", "empate técnico"}
+    rows = read_rows(outcome.run_dir / "results.jsonl")
+    passage = rows[0]["retrieved"][0]
+    assert passage["text"]
+    assert "covers_evidence" in passage
+
+
+def _behaviour(abstain: bool):  # type: ignore[no-untyped-def]
+    """A bot that always (or never) abstains, judged by a lenient coverage judge."""
+
+    def responder(request):  # type: ignore[no-untyped-def]
+        system, last = request.messages[0]["content"], request.messages[-1]["content"]
+        if system == load("generate_system"):
+            return ABSTENTION if abstain else "Sim, conforme o trecho [1]."
+        if system != load("judge_coverage_system"):
+            return respond(request)
+        points = re.findall(r"^\d+\. (.+)$", last, re.MULTILINE)
+        return json.dumps({"key_points": [{"key_point": p, "covered": True} for p in points]})
+
+    return FakeLLM(responder=responder)
+
+
+def _quality(world: Path, abstain: bool) -> dict:  # type: ignore[type-arg]
+    deps = make_deps(world, _behaviour(abstain))
+    outcome = start_run(make_grid(world), deps, world / "runs", RunOptions())
+    summary = read_json(outcome.run_dir / "summary.json")
+    return next(iter(summary["answers"].values()))["metrics"]["quality"]  # type: ignore[no-any-return]
+
+
+def test_a_bot_that_always_abstains_scores_only_the_unanswerable(world: Path) -> None:
+    quality = _quality(world, abstain=True)
+    assert quality["mean"] == 0.25  # 3 answerable at 0, 1 unanswerable at 1
+    assert quality["errors"] == 0
+
+
+def test_a_bot_that_never_abstains_loses_the_unanswerable(world: Path) -> None:
+    quality = _quality(world, abstain=False)
+    assert quality["mean"] == 0.5625  # 3 x mean(faithfulness 0.5, coverage 1), 1 x 0
+    assert quality["errors"] == 0
 
 
 def test_a_content_failure_is_written_as_a_code(world: Path) -> None:
