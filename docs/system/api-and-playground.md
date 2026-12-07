@@ -1,3 +1,21 @@
 # API and playground
 
-A FastAPI app (`ragbench.api:app`): `POST /ask`, `GET /runs`, `GET /runs/{id}` and the static `site/`. The playground renders model output as text, never as HTML. Entry point only: no logic a test would need to reach. Status: not built yet (SPEC Phase 9).
+Decision record: `docs/adr/0002-free-tier-infrastructure.md` (decision 5: no hosted API; a static playground on Pages and a Codespaces devcontainer).
+
+## The local API (`ragbench.api:app`)
+
+`uv run uvicorn ragbench.api:app` (127.0.0.1:8000). An entry point only: it composes `retrieve`, `generate` and `Judge`; services (embedder, store, LLM client, generator and judge configs, the offered configurations) come from `experiments/grid.yaml` and the env through `get_services`, which tests replace with fakes (`app.dependency_overrides`).
+
+- `POST /ask` `{question (1–1000 chars), chunk_size=1000, overlap=0, top_k=5 (1–20), evaluate=false}` → `answer`, `citations`, served `model`, `cached`, `passages` (n, doc, start, end, score, text) and, with `evaluate`, `evaluation` (`abstained`, `faithfulness`, `errors`; coverage needs a golden question's key points, so it is not judged here). Every call to `/ask` may call the model (the response cache makes repeats free).
+- `GET /runs` → runs newest first (`run_id`, `created_at`, `stage`, `split`, `metrics_version`, `complete`). `GET /runs/{id}` → its `manifest` and `summary` (or `null`); an id that is not a plain name or has no manifest → 404 `run_not_found`.
+- `/site/` serves the generated report (`site/`), when built.
+- `GET /` and `POST /` (form): the playground — a question, a configuration from the grid, the answer, the passages and the judge's notes, all rendered as escaped text (Jinja2 autoescape, CSP `default-src 'none'`).
+- Failures are codes, never a provider's text: `{"error": code}` with 400 (`config_missing`), 404 (`run_not_found`), 409 (`index_missing`, `index_stale`), 502 (`llm_*`), 503 (`db_unreachable`, `db_target_refused`); invalid input is FastAPI's 422.
+
+## The static playground (Pages)
+
+`ragbench report` also writes `site/playground.html` for runs that reached stage 2: every evaluated question with each configuration's answer (ranking order), quality, retrieved passages and the evidence highlighted. Static, no JavaScript; linked from `index.html`.
+
+## Codespaces (`.devcontainer/devcontainer.json`)
+
+Python 3.12 image, Docker-in-Docker for the pgvector compose service, `uv sync --locked`, the non-secret Gemini settings as container env, and `LLM_API_KEY` as a Codespaces secret of the user's own (never committed). Port 8000 is forwarded for the API.

@@ -1,0 +1,212 @@
+"""The local API (SPEC Phase 9): `uv run uvicorn ragbench.api:app` (binds 127.0.0.1).
+
+An entry point only: it wires retrieve, generate and the judge, and turns every failure
+into an error code, never a provider's text. Model output is returned as data and the
+form playground renders it as escaped text.
+"""
+
+import re
+from dataclasses import dataclass
+from functools import lru_cache
+from pathlib import Path
+from typing import Annotated, Any
+
+from fastapi import Depends, FastAPI, Form, Request
+from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+from jinja2 import Environment, PackageLoader, StrictUndefined
+from pydantic import BaseModel, Field
+
+from ragbench import factory
+from ragbench.config import GeneratorConfig, IndexConfig, JudgeConfig, Settings, load_grid
+from ragbench.embeddings import CachedEmbedder
+from ragbench.errors import RagbenchError
+from ragbench.generate import generate
+from ragbench.llm import LLMClient
+from ragbench.metrics.judge import Judge
+from ragbench.retrieval import retrieve
+from ragbench.runfiles import MANIFEST, SUMMARY, read_json
+from ragbench.store.base import VectorStore
+
+GRID = Path("experiments/grid.yaml")
+RUN_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]*$")
+STATUS = {
+    "config_missing": 400,
+    "index_missing": 409,
+    "index_stale": 409,
+    "run_not_found": 404,
+    "db_unreachable": 503,
+    "db_target_refused": 503,
+}
+
+
+@dataclass(frozen=True)
+class Services:
+    embedder: CachedEmbedder
+    store: VectorStore
+    llm: LLMClient
+    embedding_model: str
+    generator: GeneratorConfig
+    judge: JudgeConfig | None
+    configs: tuple[tuple[int, int, int], ...] = ()  # (chunk_size, overlap, top_k) offered
+
+
+@lru_cache(maxsize=1)
+def get_services() -> Services:
+    settings, grid = Settings(), load_grid(GRID)
+    return Services(
+        embedder=factory.embedder(settings, spec=grid.embedding),
+        store=factory.open_store(settings),
+        llm=factory.llm_client(settings, limits=grid.limits),
+        embedding_model=grid.embedding.model,
+        generator=grid.generator,
+        judge=grid.judge,
+        configs=tuple(
+            sorted({(c.index.chunk_size, c.index.overlap, c.top_k) for c in grid.run_configs()})
+        ),
+    )
+
+
+def get_runs_dir() -> Path:
+    return Path("runs")
+
+
+ServicesDep = Annotated[Services, Depends(get_services)]
+app = FastAPI(title="rag-bench", version="0.1.0")
+app.mount("/site", StaticFiles(directory="site", html=True, check_dir=False), name="site")
+templates = Environment(
+    loader=PackageLoader("ragbench.api", "templates"),
+    autoescape=True,
+    undefined=StrictUndefined,
+)
+
+
+@app.exception_handler(RagbenchError)
+def _as_code(request: Request, error: RagbenchError) -> JSONResponse:
+    status = STATUS.get(error.code, 502 if error.code.startswith("llm_") else 500)
+    return JSONResponse({"error": error.code}, status_code=status)
+
+
+class AskRequest(BaseModel):
+    question: str = Field(min_length=1, max_length=1000)
+    chunk_size: int = Field(default=1000, gt=0)
+    overlap: int = Field(default=0, ge=0)
+    top_k: int = Field(default=5, ge=1, le=20)
+    evaluate: bool = False
+
+
+def _ask(services: Services, ask: AskRequest) -> dict[str, Any]:
+    if ask.evaluate and services.judge is None:
+        raise RagbenchError("config_missing", "evaluating needs a judge model")
+    index = IndexConfig(
+        chunk_size=ask.chunk_size, overlap=ask.overlap, embedding_model=services.embedding_model
+    )
+    hits = retrieve(ask.question, index, services.embedder, services.store, ask.top_k)
+    answer = generate(ask.question, hits, services.llm, services.generator)
+    body: dict[str, Any] = {
+        "answer": answer.text,
+        "citations": answer.citations,
+        "model": answer.completion.model,
+        "cached": answer.completion.cached,
+        "passages": [
+            {
+                "n": n,
+                "doc": h.chunk.doc_id,
+                "start": h.chunk.start,
+                "end": h.chunk.end,
+                "score": h.score,
+                "text": h.chunk.text,
+            }
+            for n, h in enumerate(hits, 1)
+        ],
+        "evaluation": None,
+    }
+    if ask.evaluate and services.judge is not None:
+        judge = Judge(services.llm, services.judge)
+        abstention, faithfulness = (
+            judge.abstained(answer.text),
+            judge.faithfulness(answer.text, hits),
+        )
+        body["evaluation"] = {
+            "abstained": None if abstention.score is None else abstention.score == 1.0,
+            "faithfulness": faithfulness.score,
+            "errors": {
+                k: r.error
+                for k, r in (("abstention", abstention), ("faithfulness", faithfulness))
+                if r.error
+            },
+        }
+    return body
+
+
+@app.post("/ask")
+def ask(request: AskRequest, services: ServicesDep) -> dict[str, Any]:
+    return _ask(services, request)
+
+
+@app.get("/runs")
+def runs(runs_dir: Annotated[Path, Depends(get_runs_dir)]) -> list[dict[str, Any]]:
+    found = []
+    for run in sorted(runs_dir.glob("*/" + MANIFEST), reverse=True):
+        manifest = read_json(run)
+        found.append(
+            {
+                key: manifest.get(key)
+                for key in ("run_id", "created_at", "stage", "split", "metrics_version")
+            }
+            | {"complete": (run.parent / SUMMARY).exists()}
+        )
+    return found
+
+
+@app.get("/runs/{run_id}")
+def run(run_id: str, runs_dir: Annotated[Path, Depends(get_runs_dir)]) -> dict[str, Any]:
+    folder = runs_dir / run_id
+    if not RUN_ID.match(run_id) or not (folder / MANIFEST).is_file():
+        raise RagbenchError("run_not_found")
+    summary = folder / SUMMARY
+    return {
+        "manifest": read_json(folder / MANIFEST),
+        "summary": read_json(summary) if summary.exists() else None,
+    }
+
+
+def _page(services: Services, **view: Any) -> HTMLResponse:
+    choices = [f"{c}-{o}-{k}" for c, o, k in services.configs]
+    page = templates.get_template("playground.html.j2")
+    return HTMLResponse(
+        page.render(
+            choices=choices,
+            **({"question": "", "chosen": "", "result": None, "error": None} | view),
+        )
+    )
+
+
+@app.get("/", response_class=HTMLResponse)
+def playground(services: ServicesDep) -> HTMLResponse:
+    return _page(services)
+
+
+@app.post("/", response_class=HTMLResponse)
+def playground_ask(
+    question: Annotated[str, Form(max_length=1000)],
+    config: Annotated[str, Form()],
+    services: ServicesDep,
+) -> HTMLResponse:
+    view: dict[str, Any] = {"question": question, "chosen": config}
+    choices = {f"{c}-{o}-{k}": (c, o, k) for c, o, k in services.configs}
+    if config not in choices or not question.strip():
+        return _page(services, **view, error="escolha uma configuração e escreva a pergunta")
+    size, overlap, top_k = choices[config]
+    try:
+        ask = AskRequest(
+            question=question,
+            chunk_size=size,
+            overlap=overlap,
+            top_k=top_k,
+            evaluate=services.judge is not None,
+        )
+        view["result"] = _ask(services, ask)
+    except RagbenchError as error:
+        view["error"] = error.code
+    return _page(services, **view)

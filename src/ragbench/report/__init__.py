@@ -11,7 +11,7 @@ from jinja2 import Environment, PackageLoader, StrictUndefined
 
 from ragbench.errors import RagbenchError
 from ragbench.metrics import METRICS_VERSION
-from ragbench.report.model import build_view
+from ragbench.report.model import build_view, playground_view
 from ragbench.runfiles import MANIFEST, RESULTS, SUMMARY, read_json, read_rows
 
 
@@ -37,12 +37,15 @@ def build_report(run_dir: Path, out_dir: Path, agreement: Path | None = None) ->
             f"{run_dir} was measured with METRICS_VERSION {summary.get('metrics_version')}; "
             f"this report renders version {METRICS_VERSION}",
         )
+    results = read_rows(run_dir / RESULTS)
     view = build_view(
         read_json(run_dir / MANIFEST),
         summary,
-        read_rows(run_dir / RESULTS),
+        results,
         read_json(agreement) if agreement else None,
     )
+    order = [o["config_id"] for o in summary["ranking"]["order"]]
+    view["playground"] = bool(results)
     env = _environment()
     out_dir.mkdir(parents=True, exist_ok=True)
     written = []
@@ -53,6 +56,12 @@ def build_report(run_dir: Path, out_dir: Path, agreement: Path | None = None) ->
     chart, title = view["quality_chart"], "Qualidade por configuração, com IC 95%"
     if chart is None:
         chart, title = view["retrieval_chart"], "Recall@k por configuração, com IC 95%"
+    if results:  # the static playground: every question, every config's answer
+        target = out_dir / "playground.html"
+        page = env.get_template("playground.html.j2")
+        target.write_text(page.render(run_id=view["run_id"], questions=playground_view(
+            results, order)), encoding="utf-8")  # fmt: skip
+        written.append(target)
     target = out_dir / "quality.svg"  # the main chart on its own, for the README
     target.write_text(env.get_template("_bars.svg.j2").render(chart=chart, title=title),
                       encoding="utf-8")  # fmt: skip

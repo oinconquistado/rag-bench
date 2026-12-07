@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; form-action 'self'">
+<title>rag-bench · playground</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { margin: 0 auto; max-width: 860px; padding: 24px; font: 15px/1.5 system-ui, sans-serif; }
+  textarea { width: 100%; min-height: 4em; font: inherit; }
+  .answer { white-space: pre-wrap; padding: 12px; border-radius: 8px; background: rgba(127,127,127,.12); }
+  .passage { white-space: pre-wrap; font-size: .85rem; border-left: 3px solid #8c8c8c; padding-left: 8px; margin: 8px 0; }
+  .note { color: #8c8c8c; font-size: .9rem; } .error { color: #b54708; font-weight: 600; }
+</style>
+</head>
+<body>
+<h1>rag-bench · playground</h1>
+<p class="note">Faça uma pergunta sobre o Código de Defesa do Consumidor, escolha a configuração (tamanho do trecho, sobreposição, top-k) e veja a resposta, os trechos recuperados e as notas do juiz. Cada pergunta nova chama o modelo. Demonstração técnica; não é aconselhamento jurídico.</p>
+<form method="post" action="/">
+  <p><textarea name="question" maxlength="1000" required>{{ question }}</textarea></p>
+  <p><label>Configuração
+    <select name="config">
+      {% for c in choices %}<option value="{{ c }}"{{ ' selected' if c == chosen }}>{{ c }}</option>{% endfor %}
+    </select></label>
+    <button type="submit">Perguntar</button></p>
+</form>
+{% if error %}<p class="error">Erro: {{ error }}</p>{% endif %}
+{% if result %}
+<h2>Resposta</h2>
+<p class="answer">{{ result.answer }}</p>
+<p class="note">Modelo {{ result.model }}{{ ' · do cache' if result.cached }} · citações: {{ result.citations|join(", ") or "nenhuma" }}</p>
+{% if result.evaluation %}
+<p class="note">Juiz: abstenção {{ "sim" if result.evaluation.abstained else ("não" if result.evaluation.abstained is not none else "—") }} · fidelidade {{ "%.2f"|format(result.evaluation.faithfulness) if result.evaluation.faithfulness is not none else "—" }}{% if result.evaluation.errors %} · erros: {{ result.evaluation.errors.values()|join(", ") }}{% endif %}</p>
+{% endif %}
+<h2>Trechos recuperados</h2>
+{% for p in result.passages %}
+<div class="passage"><span class="note">[{{ p.n }}] {{ p.doc }} {{ p.start }}–{{ p.end }} · {{ "%.3f"|format(p.score) }}</span>
+{{ p.text }}</div>
+{% endfor %}
+{% endif %}
+</body>
+</html>

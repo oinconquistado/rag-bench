@@ -240,3 +240,26 @@ def build_view(
             "shortlist": manifest["shortlist"],
         },
     }
+
+
+def playground_view(
+    results: Sequence[Mapping[str, Any]], order: Sequence[str]
+) -> list[dict[str, Any]]:
+    """Every question with each config's answer and passages, configs in ranking order:
+    the static playground published with the report."""
+    rank = {config: i for i, config in enumerate(order)}
+    by_question: dict[str, list[Mapping[str, Any]]] = defaultdict(list)
+    for row in results:
+        by_question[row["question_id"]].append(row)
+    questions = []
+    for qid, rows in sorted(by_question.items()):
+        rows = sorted(rows, key=lambda r: (rank.get(r["config_id"], len(rank)), r["config_id"]))
+        first = rows[0]
+        questions.append({
+            "question_id": qid,
+            "category": CATEGORY_LABELS.get(first["category"], first["category"]),
+            "question": first["question"],
+            "expected": first["expected_answer"] or "(não respondível: o bot deve se abster)",
+            "sides": [_side(r, question_quality(r)) for r in rows],
+        })  # fmt: skip
+    return questions
