@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from pydantic import SecretStr
 
 from ragbench.api import Services, app, get_runs_dir, get_services
 from ragbench.config import GeneratorConfig, IndexConfig, JudgeConfig
@@ -16,6 +17,8 @@ from ragbench.store.memory import MemoryStore
 from tests.fakes import FakeEmbedder, FakeLLM
 from tests.unit.runner.conftest import CORPUS, respond
 
+TOKEN = "um-token-de-teste"
+AUTH = {"Authorization": f"Bearer {TOKEN}"}
 INDEX = IndexConfig(chunk_size=400, overlap=0, embedding_model="fake-embedder")
 
 
@@ -33,6 +36,7 @@ def services(tmp_path: Path, backend: FakeLLM | None = None, judge: bool = True)
         generator=GeneratorConfig(model="gen"),
         judge=JudgeConfig(model="judge") if judge else None,
         configs=((400, 0, 2),),
+        api_token=SecretStr(TOKEN),
     )
 
 
@@ -40,7 +44,7 @@ def services(tmp_path: Path, backend: FakeLLM | None = None, judge: bool = True)
 def client(tmp_path: Path) -> TestClient:
     app.dependency_overrides[get_services] = lambda: services(tmp_path)
     app.dependency_overrides[get_runs_dir] = lambda: tmp_path / "runs"
-    yield TestClient(app)  # type: ignore[misc]
+    yield TestClient(app, headers=AUTH)  # type: ignore[misc]
     app.dependency_overrides.clear()
 
 
@@ -69,7 +73,7 @@ def test_evaluating_on_the_spot(client: TestClient) -> None:
 def test_evaluating_without_a_judge_is_refused(tmp_path: Path) -> None:
     app.dependency_overrides[get_services] = lambda: services(tmp_path, judge=False)
     try:
-        response = TestClient(app).post("/ask", json={**ASK, "evaluate": True})
+        response = TestClient(app, headers=AUTH).post("/ask", json={**ASK, "evaluate": True})
     finally:
         app.dependency_overrides.clear()
     assert response.status_code == 400
@@ -88,7 +92,7 @@ def test_a_failing_provider_is_a_code_never_its_text(tmp_path: Path) -> None:
 
     app.dependency_overrides[get_services] = lambda: services(tmp_path, FakeLLM(responder=broken))
     try:
-        response = TestClient(app).post("/ask", json=ASK)
+        response = TestClient(app, headers=AUTH).post("/ask", json=ASK)
     finally:
         app.dependency_overrides.clear()
     assert response.status_code == 502
@@ -135,11 +139,13 @@ def test_the_form_playground_renders_text_not_html(tmp_path: Path) -> None:
 
     app.dependency_overrides[get_services] = lambda: services(tmp_path, FakeLLM(responder=echoing))
     try:
-        client = TestClient(app)
+        client = TestClient(app, headers=AUTH)
         page = client.get("/")
         assert page.status_code == 200
         assert "<form" in page.text
-        answered = client.post("/", data={"question": "<b>oi</b>", "config": "400-0-2"})
+        answered = client.post(
+            "/", data={"question": "<b>oi</b>", "config": "400-0-2", "token": TOKEN}
+        )
     finally:
         app.dependency_overrides.clear()
     assert answered.status_code == 200
@@ -154,7 +160,7 @@ def test_one_shared_set_of_services_answers_concurrent_requests(tmp_path: Path) 
     shared = services(tmp_path)  # built once, in this thread, like the cached real one
     app.dependency_overrides[get_services] = lambda: shared
     try:
-        client = TestClient(app)
+        client = TestClient(app, headers=AUTH)
         questions = [f"{ASK['question']} {n}" for n in range(8)]
         with ThreadPoolExecutor(max_workers=4) as pool:
             codes = list(pool.map(
@@ -176,7 +182,7 @@ def test_a_judge_failure_keeps_the_answer(tmp_path: Path) -> None:
         tmp_path, FakeLLM(responder=judge_limited)
     )
     try:
-        response = TestClient(app).post("/ask", json={**ASK, "evaluate": True})
+        response = TestClient(app, headers=AUTH).post("/ask", json={**ASK, "evaluate": True})
     finally:
         app.dependency_overrides.clear()
     assert response.status_code == 200, response.text
@@ -188,7 +194,9 @@ def test_a_judge_failure_keeps_the_answer(tmp_path: Path) -> None:
 @pytest.mark.parametrize("site", ["cross-site", "same-site"])
 def test_a_foreign_page_cannot_make_the_api_call_the_model(client: TestClient, site: str) -> None:
     headers = {"Sec-Fetch-Site": site, "Origin": "https://evil.example"}
-    form = client.post("/", data={"question": "oi", "config": "400-0-2"}, headers=headers)
+    form = client.post(
+        "/", data={"question": "oi", "config": "400-0-2", "token": TOKEN}, headers=headers
+    )
     assert form.status_code == 403
     assert form.json() == {"error": "cross_site_refused"}
     plain = client.post("/ask", content=json.dumps(ASK), headers={**headers,
@@ -198,7 +206,7 @@ def test_a_foreign_page_cannot_make_the_api_call_the_model(client: TestClient, s
 
 def test_the_playground_itself_may_post(client: TestClient) -> None:
     headers = {"Sec-Fetch-Site": "same-origin", "Origin": "http://testserver"}
-    assert client.post("/", data={"question": "oi", "config": "400-0-2"},
+    assert client.post("/", data={"question": "oi", "config": "400-0-2", "token": TOKEN},
                        headers=headers).status_code == 200  # fmt: skip
 
 

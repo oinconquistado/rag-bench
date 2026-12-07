@@ -5,6 +5,7 @@ into an error code, never a provider's text. Model output is returned as data an
 form playground renders it as escaped text.
 """
 
+import hmac
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -12,11 +13,11 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Any
 
-from fastapi import Depends, FastAPI, Form, Request
+from fastapi import Depends, FastAPI, Form, Header, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from jinja2 import Environment, PackageLoader, StrictUndefined
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, SecretStr, model_validator
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 from starlette.responses import Response
 
@@ -34,6 +35,7 @@ from ragbench.store.base import VectorStore
 GRID = Path("experiments/grid.yaml")
 RUN_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]*$")
 STATUS = {
+    "access_denied": 401,
     "config_missing": 400,
     "index_missing": 409,
     "index_stale": 409,
@@ -52,6 +54,7 @@ class Services:
     generator: GeneratorConfig
     judge: JudgeConfig | None
     configs: tuple[tuple[int, int, int], ...] = ()  # (chunk_size, overlap, top_k) offered
+    api_token: SecretStr | None = None  # none configured: every model route is refused
 
 
 @lru_cache(maxsize=1)
@@ -64,6 +67,7 @@ def get_services() -> Services:
         embedding_model=grid.embedding.model,
         generator=grid.generator,
         judge=grid.judge,
+        api_token=settings.ragbench_api_token,
         configs=tuple(
             sorted({(c.index.chunk_size, c.index.overlap, c.top_k) for c in grid.run_configs()})
         ),
@@ -127,6 +131,13 @@ class AskRequest(BaseModel):
         return self
 
 
+def _authorize(services: Services, presented: str | None) -> None:
+    """Closed by default: a request reaches the model only with the configured token."""
+    expected = services.api_token.get_secret_value() if services.api_token else ""
+    if not expected or not presented or not hmac.compare_digest(presented, expected):
+        raise RagbenchError("access_denied")
+
+
 def _judged(call: Callable[[], JudgeResult]) -> JudgeResult:
     """A judge the provider could not reach is a code beside the answer, not a lost answer."""
     try:
@@ -178,7 +189,13 @@ def _ask(services: Services, ask: AskRequest) -> dict[str, Any]:
 
 
 @app.post("/ask")
-def ask(request: AskRequest, services: ServicesDep) -> dict[str, Any]:
+def ask(
+    request: AskRequest,
+    services: ServicesDep,
+    authorization: Annotated[str | None, Header()] = None,
+) -> dict[str, Any]:
+    scheme, _, token = (authorization or "").partition(" ")
+    _authorize(services, token if scheme == "Bearer" else None)
     return _ask(services, request)
 
 
@@ -230,7 +247,9 @@ def playground_ask(
     question: Annotated[str, Form(max_length=1000)],
     config: Annotated[str, Form()],
     services: ServicesDep,
+    token: Annotated[str, Form()] = "",
 ) -> HTMLResponse:
+    _authorize(services, token)
     view: dict[str, Any] = {"question": question, "chosen": config}
     choices = {f"{c}-{o}-{k}": (c, o, k) for c, o, k in services.configs}
     if config not in choices or not question.strip():

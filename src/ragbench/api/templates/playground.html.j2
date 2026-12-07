@@ -23,6 +23,7 @@
     <select name="config">
       {% for c in choices %}<option value="{{ c }}"{{ ' selected' if c == chosen }}>{{ c }}</option>{% endfor %}
     </select></label>
+    <label>Token de acesso <input type="password" name="token" autocomplete="current-password" required></label>
     <button type="submit">Perguntar</button></p>
 </form>
 {% if error %}<p class="error">Erro: {{ error }}</p>{% endif %}

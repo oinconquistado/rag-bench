@@ -93,6 +93,26 @@ def index(
     typer.echo(f"added: {report.added}")
 
 
+@app.command(name="index-grid")
+def index_grid(
+    grid_file: Annotated[Path, typer.Argument(help="Grid YAML, e.g. experiments/grid.yaml.")],
+) -> None:
+    """Build every index the grid uses (idempotent: only missing chunks are added)."""
+    settings = Settings()
+    try:
+        grid = load_grid(grid_file)
+        embedder, store = (
+            factory.embedder(settings, spec=grid.embedding),
+            factory.open_store(settings),
+        )
+        docs = load_corpus(grid.corpus)
+        for config in sorted({c.index for c in grid.run_configs()}, key=lambda i: i.table_name):
+            report = build_index(docs, config, embedder, store)
+            typer.echo(f"index: {config.table_name} chunks: {report.chunks} added: {report.added}")
+    except RagbenchError as error:
+        fail(error)
+
+
 @app.command()
 def ask(
     question: Annotated[str, typer.Argument(help="The question, in Portuguese.")],

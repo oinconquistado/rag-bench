@@ -239,7 +239,7 @@ report    →  (run files only)
 | Models | One OpenAI-compatible client: Gemini API (default, ADR 0005), OpenAI or Ollama by `base_url` |
 | Report | Jinja2 (autoescape), static HTML, inline SVG charts (no JavaScript) |
 | Quality | ruff, mypy (strict), pytest, pytest-testmon, pytest-cov, hypothesis, actionlint, pip-audit |
-| Infra | Docker Compose (local pgvector); GitHub Actions (`ci`, `eval-smoke`, `eval-full`); GitHub Pages |
+| Infra | Docker Compose (local pgvector); GitHub Actions (`ci`, `eval-smoke`, `eval-full`); GitHub Pages; Railway (the API, production only, ADR 0012) |
 
 - Commands run through `uv run`; no global installs, no `pip install` outside `uv`.
 - The gate script (`uv run gate --tier <T>`) is the one way to run a tier's gates, locally and in CI.

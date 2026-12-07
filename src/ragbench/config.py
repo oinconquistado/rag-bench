@@ -26,6 +26,7 @@ class Settings(BaseSettings):
 
     llm_base_url: str | None = None
     llm_api_key: SecretStr | None = None
+    ragbench_api_token: SecretStr | None = None  # the API answers model routes only with it
     gen_model: str | None = None
     judge_model: str | None = None
     embed_provider: EmbedProvider = "local"
