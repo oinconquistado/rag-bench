@@ -27,4 +27,4 @@ Unit tests (default, `uv run pytest`) run with internet sockets disabled by `pyt
 ## Workflows
 
 - `ci.yml` — every push and PR: `uv sync --locked` then `uv run gate --tier T2` (no network, no models). Least privilege (`contents: read`); actions pinned by commit SHA with the tag in a comment.
-- `eval-smoke.yml`, `eval-full.yml` — SPEC Phase 10.
+- `eval-smoke.yml`, `eval-full.yml` — SPEC Phase 10, shaped by `docs/adr/0002-free-tier-infrastructure.md`: free tier only, two-stage grid, opt-in daily resumable full run.
