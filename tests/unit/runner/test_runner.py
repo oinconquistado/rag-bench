@@ -66,10 +66,37 @@ def test_stop_at_budget_spends_up_to_it_and_stays_resumable(world: Path) -> None
     grid = make_grid(world)
     deps = make_deps(world)
     outcome = start_run(grid, deps, world / "runs", RunOptions(max_calls=12, stop_at_budget=True))
-    assert (outcome.status, outcome.code, outcome.units_done) == ("stopped", "budget_reached", 3)
-    assert outcome.calls <= 12
+    assert (outcome.status, outcome.code) == ("stopped", "budget_reached")
+    assert 0 < outcome.units_done < outcome.units_total
+    assert outcome.calls == 12
     resumed = resume_run(outcome.run_dir, grid, deps, RunOptions(max_calls=100))
     assert (resumed.status, resumed.units_done) == ("completed", 8)
+
+
+def test_resume_states_and_bounds_the_remaining_cost(world: Path) -> None:
+    grid = make_grid(world)
+    stopped = start_run(grid, make_deps(world, failing_after(9)), world / "runs", RunOptions())
+    deps = make_deps(world)
+    with pytest.raises(RagbenchError) as raised:
+        resume_run(stopped.run_dir, grid, deps, RunOptions(max_calls=4))
+    assert raised.value.code == "budget_exceeded"
+    assert deps.llm is not None
+    assert deps.llm.calls == 0
+
+
+def test_the_call_budget_is_a_hard_limit_even_with_json_retries(world: Path) -> None:
+    def invalid_judges(request):  # type: ignore[no-untyped-def]
+        text = respond(request)
+        if text.startswith("{"):
+            return "não é json"
+        return f"{text} {request.messages[-1]['content'][-40:]}"  # distinct per question
+
+    deps = make_deps(world, FakeLLM(responder=invalid_judges))
+    outcome = start_run(make_grid(world), deps, world / "runs",
+                        RunOptions(max_calls=13, stop_at_budget=True))  # fmt: skip
+    assert outcome.status == "stopped"
+    assert outcome.code == "budget_reached"
+    assert outcome.calls <= 13
 
 
 def test_one_row_per_question_and_config(world: Path) -> None:
@@ -116,8 +143,10 @@ def test_a_failing_provider_stops_the_run_cleanly(world: Path) -> None:
     assert manifest["sessions"][-1]["code"] == "llm_server_error"
 
 
-def test_a_resumed_run_equals_a_continuous_one(world: Path) -> None:
-    grid = make_grid(world)
+@pytest.mark.parametrize("concurrency", [1, 4])
+def test_a_resumed_run_equals_a_continuous_one(world: Path, concurrency: int) -> None:
+    grid = make_grid(world, limits={"concurrency": concurrency, "max_calls": 1000,
+                                    "breaker_failures": 2})  # fmt: skip
     continuous_deps = make_deps(world, cache="cache-a")
     continuous = start_run(grid, continuous_deps, world / "runs-a", RunOptions())
 

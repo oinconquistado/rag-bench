@@ -15,6 +15,8 @@ uv run gate --tier T2         # guards, ruff, mypy, testes unitários afetados
 uv run ragbench run experiments/grid.yaml --stage retrieval   # estágio 1, sem modelo
 ```
 
+> Enquanto nenhuma pergunta do golden set estiver revisada (`reviewed: true`), `ragbench run` recusa com `golden_empty`: só perguntas revisadas por humano são avaliadas.
+
 ## Changelog
 
 - Fase 0: fundação — uv, ruff, mypy, pytest, script de gates, guards, `Settings`, pgvector local, CI.

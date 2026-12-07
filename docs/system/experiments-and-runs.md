@@ -13,7 +13,7 @@ Decision records: `docs/adr/0002-free-tier-infrastructure.md`, `docs/adr/0008-ru
 1. Select the reviewed questions of `split` (first N by id with `--limit`) and of the shortlist split; none → `golden_empty`.
 2. **Stage 1** (`runner.stage1`): index once per `IndexConfig`, retrieve once per question at the largest k, score Recall@k/Hit@k/MRR per config → `retrieval.jsonl`. No model.
 3. **Shortlist** from the shortlist split's retrieval means (ties by id).
-4. **Budget**: estimate 4 calls per unit; over `--max-calls` → `budget_exceeded` (nothing written) unless `--stop-at-budget`.
+4. **Budget**: estimate 4 calls per pending unit (on start and resume); over `--max-calls` → `budget_exceeded` (nothing written) unless `--stop-at-budget`. The budget is enforced call by call (`LLMClient.limit_calls`, JSON retries included): reaching it stops the run with `budget_reached`, resumable.
 5. **Stage 2** (`runner.units`): per (config, question), rebuild passages from offsets, generate, judge abstention, faithfulness and (answerable) coverage → one `results.jsonl` row. Content failures are codes in the row; availability failures leave the unit pending and feed the breaker.
 6. When every unit is done, `summary.json` (`metrics.aggregate`). Exit code 3 and a resume hint when stopped.
 

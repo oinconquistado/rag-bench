@@ -158,6 +158,9 @@ class LLMClient:
         self._pace_lock = threading.Lock()
         self._last_start: float | None = None
         self.calls = 0  # requests the provider answered (cache hits excluded)
+        self._budget: int | None = None
+        self._reserved = 0  # calls in flight, counted against the budget
+        self._inflight: dict[str, threading.Lock] = {}
         cache_path.parent.mkdir(parents=True, exist_ok=True)
         self._db = sqlite3.connect(cache_path, check_same_thread=False)
         self._db.execute(
@@ -165,33 +168,61 @@ class LLMClient:
             " input_tokens INTEGER, output_tokens INTEGER, latency_ms REAL, model TEXT)"
         )
 
+    def limit_calls(self, calls: int) -> None:
+        """From now on, allow at most `calls` more provider calls (cache hits are free)."""
+        with self._lock:
+            self._budget = self.calls + calls
+
     def complete(self, request: ChatRequest) -> Completion:
         key = request.key()
+        with self._lock:
+            key_lock = self._inflight.setdefault(key, threading.Lock())
+        with key_lock:  # identical concurrent requests: one provider call, the rest hit cache
+            cached = self._cached(key)
+            if cached:
+                return cached
+            completion = self._call(request)
+            self._store(key, completion)
+            return completion
+
+    def _cached(self, key: str) -> Completion | None:
         with self._lock:
             row = self._db.execute(
                 "SELECT text, input_tokens, output_tokens, latency_ms, model FROM completions"
                 " WHERE key = ?",
                 (key,),
             ).fetchone()
-        if row:
-            return Completion(row[0], row[1], row[2], row[3], cached=True, model=row[4])
-        completion = self._call(request)
+        if not row:
+            return None
+        return Completion(row[0], row[1], row[2], row[3], cached=True, model=row[4])
+
+    def _store(self, key: str, completion: Completion) -> None:
         with self._lock, self._db:
             self._db.execute(
                 "INSERT OR IGNORE INTO completions VALUES (?, ?, ?, ?, ?, ?)",
                 (key, completion.text, completion.input_tokens, completion.output_tokens,
                  completion.latency_ms, completion.model),
             )  # fmt: skip
-        return completion
+
+    def _reserve(self) -> None:
+        with self._lock:
+            if self._budget is not None and self.calls + self._reserved >= self._budget:
+                raise LLMError("budget_reached")
+            self._reserved += 1
 
     def _call(self, request: ChatRequest) -> Completion:
         for attempt in range(self._max_retries + 1):
             try:
-                with self._slots:
-                    self._pace()
-                    started = self._clock()
-                    reply = self._backend.complete(request)
-                    latency_ms = (self._clock() - started) * 1000
+                self._reserve()
+                try:
+                    with self._slots:
+                        self._pace()
+                        started = self._clock()
+                        reply = self._backend.complete(request)
+                        latency_ms = (self._clock() - started) * 1000
+                finally:
+                    with self._lock:
+                        self._reserved -= 1
                 with self._lock:
                     self.calls += 1
                 return Completion(

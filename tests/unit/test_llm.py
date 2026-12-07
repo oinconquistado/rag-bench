@@ -2,6 +2,8 @@
 
 import itertools
 import json
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -74,6 +76,34 @@ def test_requests_are_paced(tmp_path: Path) -> None:
         llm.complete(ChatRequest("gen", ({"role": "user", "content": text},), temperature=0.0))
 
     assert all(later - earlier >= 2.0 for earlier, later in itertools.pairwise(starts))
+
+
+def test_concurrent_identical_requests_reach_the_provider_once(tmp_path: Path) -> None:
+    gate = threading.Event()
+
+    def responder(request: ChatRequest) -> str:
+        gate.wait(timeout=5)
+        return "uma vez"
+
+    backend = FakeLLM(responder=responder)
+    llm = LLMClient(backend, tmp_path / "llm.sqlite", concurrency=4)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        futures = [pool.submit(llm.complete, REQUEST) for _ in range(2)]
+        gate.set()
+        texts = [f.result(timeout=5).text for f in futures]
+    assert texts == ["uma vez", "uma vez"]
+    assert len(backend.requests) == 1
+
+
+def test_a_call_budget_is_never_exceeded(tmp_path: Path) -> None:
+    llm = client(FakeLLM(), tmp_path)
+    llm.limit_calls(2)
+    for text in ("a", "b"):
+        llm.complete(ChatRequest("gen", ({"role": "user", "content": text},), temperature=0.0))
+    with pytest.raises(LLMError, match="budget_reached"):
+        llm.complete(ChatRequest("gen", ({"role": "user", "content": "c"},), temperature=0.0))
+    assert llm.calls == 2
+    assert llm.complete(REQUEST.__class__("gen", ({"role": "user", "content": "a"},), 0.0)).cached
 
 
 def test_a_different_parameter_is_a_different_request(tmp_path: Path) -> None:

@@ -32,5 +32,6 @@ def test_the_measurement_covers_what_moves_a_number() -> None:
     for path in ["src/ragbench/chunking.py", "src/ragbench/ingest.py", "src/ragbench/retrieval.py",
                  "src/ragbench/generate.py", "src/ragbench/golden.py", "src/ragbench/embeddings.py",
                  "src/ragbench/prompts/generate_system.txt", "src/ragbench/metrics/retrieval.py",
-                 "data/golden/cdc.yaml", "data/corpus/cdc.txt"]:  # fmt: skip
+                 "data/golden/cdc.yaml", "data/corpus/cdc.txt",
+                 "src/ragbench/runner/units.py", "src/ragbench/runner/stage1.py"]:  # fmt: skip
         assert any(path.startswith(prefix) for prefix in MEASUREMENT_PATHS), path

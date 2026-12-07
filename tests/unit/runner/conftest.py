@@ -2,6 +2,7 @@
 
 import json
 import re
+import threading
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -72,12 +73,14 @@ def respond(request: ChatRequest) -> str:
 
 
 class Clock:
+    """Per-thread fake clock: every call measures 250 ms, however threads interleave."""
+
     def __init__(self) -> None:
-        self.now = 0.0
+        self._local = threading.local()
 
     def __call__(self) -> float:
-        self.now += 0.25
-        return self.now
+        self._local.now = getattr(self._local, "now", 0.0) + 0.25
+        return float(self._local.now)
 
 
 @pytest.fixture

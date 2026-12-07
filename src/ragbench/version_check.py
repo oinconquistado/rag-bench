@@ -24,6 +24,7 @@ MEASUREMENT_PATHS = (
     "src/ragbench/retrieval.py",
     "src/ragbench/metrics/",
     "src/ragbench/prompts/",
+    "src/ragbench/runner/",
     "src/ragbench/store/",
     "data/corpus/",
     "data/golden/",
