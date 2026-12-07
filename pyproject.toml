@@ -6,14 +6,17 @@ requires-python = ">=3.12,<3.13"
 dependencies = [
     "pydantic>=2.9",
     "pydantic-settings>=2.6",
+    "typer>=0.29.3",
 ]
 
 [project.scripts]
 gate = "ragbench.gate:main"
+ragbench = "ragbench.cli:app"
 
 [dependency-groups]
 dev = [
     "actionlint-py>=1.7",
+    "hypothesis>=6.170.32",
     "mypy>=1.13",
     "pip-audit>=2.7",
     "pytest>=8.3",
