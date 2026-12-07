@@ -53,7 +53,7 @@ def test_index_from_the_command_line_twice(tmp_path: Path, monkeypatch: pytest.M
     (tmp_path / "corpus" / "cdc.txt").write_text(DOCS[0].text)
     store, inner = MemoryStore(), FakeEmbedder("intfloat/multilingual-e5-small")
     monkeypatch.setattr(factory, "open_store", lambda settings: store)
-    monkeypatch.setattr(factory, "base_embedder", lambda settings: inner)
+    monkeypatch.setattr(factory, "base_embedder", lambda settings, spec=None: inner)
     monkeypatch.setenv("DATABASE_URL", "postgresql://rb@localhost/rb")
     args = ["index", "--corpus", str(tmp_path / "corpus"), "--chunk-size", "200",
             "--overlap", "0", "--cache", str(tmp_path / "cache.sqlite")]  # fmt: skip

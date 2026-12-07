@@ -12,7 +12,10 @@ Em construção — especificação em [`docs/SPEC.md`](docs/SPEC.md), regras do
 uv sync
 docker compose up -d          # Postgres 17 + pgvector em 127.0.0.1:5432
 uv run gate --tier T2         # guards, ruff, mypy, testes unitários afetados
+uv run ragbench run experiments/grid.yaml --stage retrieval   # estágio 1, sem modelo
 ```
+
+> Enquanto nenhuma pergunta do golden set estiver revisada (`reviewed: true`), `ragbench run` recusa com `golden_empty`: só perguntas revisadas por humano são avaliadas.
 
 ## Changelog
 
@@ -22,9 +25,11 @@ uv run gate --tier T2         # guards, ruff, mypy, testes unitários afetados
 - Fase 3: recuperação, `LLMClient` único (cache, retries, códigos de erro), prompt de geração PT-BR com citações e abstenção, `ragbench ask`. Provedor: Gemini API free tier (o GitHub Models foi descontinuado em 30/07/2026).
 - Fase 4: schema do golden set, `ragbench golden validate` e `golden stats`, 70 perguntas rascunhadas (todas `reviewed: false`, aguardando revisão humana).
 - Fase 5: métricas de recuperação, juízes LLM com JSON validado e `judge_error`, detector de abstenção, `METRICS_VERSION` e o passo `metrics-version` do gate T3.
+- Fase 6: runner `ragbench run` — estágio 1 só de recuperação, shortlist, estágio 2 com geração e juízes, orçamento de chamadas, disjuntor, retomada (`--resume`), manifesto, `results.jsonl` e `summary.json`.
 
 ## Measurement changelog
 
+- METRICS_VERSION 2 (Fase 6): grade em dois estágios com shortlist escolhida no `dev`, unidade (configuração, pergunta), erros contados à parte da média e sinalização acima de 5% de erros, custo só da geração (ADR 0008).
 - METRICS_VERSION 1 (Fase 5): primeira versão da medição — cobertura de evidência por sobreposição ≥ 0,5, Recall@k, Hit@k, MRR, juízes de fidelidade, cobertura e abstenção (ADR 0007). Inclui tudo das fases 1–4.
 - Fase 1: normalização do texto e regras de corte do `FixedChunker` definidas (ADR 0001). Ainda sem `METRICS_VERSION` nem execuções; nenhum número muda.
 - Fase 2: modelo de embeddings padrão, prefixos do e5, busca por cosseno com HNSW (`ef_search = 400`) (ADR 0003). Sem execuções; nenhum número muda.

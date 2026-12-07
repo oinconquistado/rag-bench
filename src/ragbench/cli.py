@@ -7,11 +7,12 @@ import typer
 
 from ragbench import factory, golden_cli
 from ragbench.chunking import FixedChunker
-from ragbench.config import GeneratorConfig, IndexConfig, Settings
+from ragbench.config import GeneratorConfig, IndexConfig, Settings, load_grid
 from ragbench.errors import RagbenchError
 from ragbench.generate import generate
 from ragbench.ingest import load_corpus
 from ragbench.retrieval import build_index, retrieve
+from ragbench.runner import RunDeps, RunOptions, Stage, resume_run, start_run
 
 app = typer.Typer(
     no_args_is_help=True, help="rag-bench: a ruler for RAG.", pretty_exceptions_show_locals=False
@@ -95,8 +96,9 @@ def ask(
         chunk_size=chunk_size, overlap=overlap, embedding_model=settings.embed_model
     )
     try:
+        if not settings.gen_model:
+            raise factory.MissingSetting("set GEN_MODEL to answer questions")
         llm = factory.llm_client(settings)
-        assert settings.gen_model is not None  # checked by llm_client
         store = factory.open_store(settings)
         hits = retrieve(question, config, factory.embedder(settings, cache), store, top_k)
         answer = generate(question, hits, llm, GeneratorConfig(model=settings.gen_model))
@@ -108,3 +110,40 @@ def ask(
         chunk = hit.chunk
         typer.echo(f"[{n}] {chunk.doc_id} {chunk.start}-{chunk.end} score={hit.score:.3f}")
         typer.echo(f"    {chunk.text.strip()}")
+
+
+@app.command()
+def run(
+    grid_file: Annotated[Path, typer.Argument(help="Grid YAML, e.g. experiments/grid.yaml.")],
+    stage: Annotated[Stage, typer.Option(help="retrieval: stage 1 only, no model.")] = "full",
+    limit: Annotated[int | None, typer.Option(help="Evaluate only the first N questions.")] = None,
+    resume: Annotated[str | None, typer.Option(help="Run id to continue.")] = None,
+    max_calls: Annotated[int | None, typer.Option(help="Call budget (default: grid).")] = None,
+    stop_at_budget: Annotated[
+        bool, typer.Option("--stop-at-budget", help="Spend up to the budget, then stop.")
+    ] = False,
+    runs_dir: Annotated[Path, typer.Option(help="Where runs are written.")] = Path("runs"),
+) -> None:
+    """Run the grid: retrieval for every config, then generation and judging (resumable)."""
+    settings = Settings()
+    try:
+        grid = load_grid(grid_file)
+        deps = RunDeps(
+            embedder=factory.embedder(settings, spec=grid.embedding),
+            store=factory.open_store(settings),
+            llm=factory.llm_client(settings, limits=grid.limits) if stage == "full" else None,
+            provider=settings.llm_base_url or "none",
+        )
+        options = RunOptions(stage, limit, max_calls, stop_at_budget)
+        if resume:
+            outcome = resume_run(runs_dir / resume, grid, deps, options)
+        else:
+            outcome = start_run(grid, deps, runs_dir, options)
+    except RagbenchError as error:
+        fail(error)
+    typer.echo(f"run: {outcome.run_dir.name}")
+    typer.echo(f"status: {outcome.status}" + (f" ({outcome.code})" if outcome.code else ""))
+    typer.echo(f"units: {outcome.units_done}/{outcome.units_total}, calls: {outcome.calls}")
+    if outcome.status == "stopped":
+        typer.echo(f"resume with: ragbench run {grid_file} --resume {outcome.run_dir.name}")
+        raise typer.Exit(code=3)

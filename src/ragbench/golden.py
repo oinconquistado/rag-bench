@@ -15,10 +15,10 @@ from typing import Literal, Self
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
+from ragbench.config import Split
 from ragbench.ingest import Document
 
 Category = Literal["factual", "multi_trecho", "coloquial", "nao_respondivel"]
-Split = Literal["dev", "test"]
 CATEGORIES: tuple[Category, ...] = ("factual", "multi_trecho", "coloquial", "nao_respondivel")
 SPLITS: tuple[Split, ...] = ("dev", "test")
 TARGET_SHARE: dict[Category, float] = {

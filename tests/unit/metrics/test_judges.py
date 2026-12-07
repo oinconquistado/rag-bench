@@ -77,6 +77,8 @@ def test_invalid_json_is_retried_then_scored(tmp_path: Path) -> None:
     backend = FakeLLM(["não é json", "", json.dumps(CLAIMS)])
     result = judge(backend, tmp_path).faithfulness(ANSWER, HITS)
     assert len(backend.requests) == 3
+    assert result.usage.calls == 3
+    assert result.usage.input_tokens > 0
     assert result.score == pytest.approx(2 / 3)
     assert len({r.key() for r in backend.requests}) == 3  # each retry is a new request
 
