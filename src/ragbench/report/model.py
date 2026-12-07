@@ -161,7 +161,7 @@ def _judge_reliability(
     agreement: Mapping[str, Any] | None, manifest: Mapping[str, Any]
 ) -> dict[str, Any] | None:
     """Per kind, never pooled: kinds differ in balance (abstention is mostly "não")."""
-    if agreement is None:
+    if agreement is None or not agreement["kinds"]:
         return None
     same = (agreement["judge_model"] == manifest["models"]["judge"]
             and agreement["judge_prompts"] == manifest.get("judge_prompts"))  # fmt: skip

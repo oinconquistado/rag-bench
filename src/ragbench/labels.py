@@ -9,6 +9,7 @@ are tuned on dev, and reading disagreements on test questions would be a leak.
 
 import csv
 import hashlib
+import io
 import json
 import random
 from collections.abc import Iterator, Mapping
@@ -90,6 +91,8 @@ def sample_items(run_dir: Path, out: Path, n: int, seed: int, force: bool = Fals
     ):
         if row["errors"] or row["answer"] is None or (row["question_id"], row["answer"]) in seen:
             continue  # configs that answered alike are labelled once
+        if not any(True for _ in _items(row)):
+            continue  # nothing a judge decided (an exact abstention on an unanswerable one)
         seen.add((row["question_id"], row["answer"]))
         units.append(row)
     chosen = random.Random(seed).sample(units, min(n, len(units)))  # noqa: S311
@@ -109,7 +112,7 @@ def sample_items(run_dir: Path, out: Path, n: int, seed: int, force: bool = Fals
                 "hash": _content_hash(fields),
             }
     out.mkdir(parents=True, exist_ok=True)
-    with (out / PENDING).open("w", encoding="utf-8", newline="") as f:
+    with (out / PENDING).open("w", encoding="utf-8-sig", newline="") as f:  # BOM: for Excel
         writer = csv.DictWriter(f, fieldnames=COLUMNS)
         writer.writeheader()
         writer.writerows({k: neutralise(v) for k, v in line.items()} for line in lines)
@@ -129,11 +132,28 @@ def _label(value: str, item_id: str) -> bool | None:
     raise RagbenchError("labels_invalid", f"{item_id}: human must be sim or não")
 
 
+def _read_labels(path: Path) -> list[dict[str, str]]:
+    """The CSV as a spreadsheet may save it: with or without a BOM, `,` or `;`, extra
+    columns ignored; a missing column is refused."""
+    text = path.read_text(encoding="utf-8-sig")
+    header = text.split("\n", 1)[0]
+    delimiter = ";" if header.count(";") > header.count(",") else ","
+    reader = csv.DictReader(io.StringIO(text, newline=""), delimiter=delimiter)
+    absent = [c for c in COLUMNS if c not in (reader.fieldnames or [])]
+    if absent:
+        raise RagbenchError("labels_invalid", f"columns missing: {', '.join(absent)}")
+    rows = []
+    for r in reader:
+        cells = {c: r.get(c) for c in COLUMNS}
+        rows.append({c: restore(v) if isinstance(v, str) else "" for c, v in cells.items()})
+    return rows
+
+
 def measure_agreement(out: Path, seed: int) -> dict[str, Any]:
+    """Agreement per kind; written to agreement.json only when something was labelled."""
     meta = read_json(out / SAMPLE)
     items = meta["items"]
-    with (out / PENDING).open(encoding="utf-8", newline="") as f:
-        rows = [{k: restore(v or "") for k, v in r.items()} for r in csv.DictReader(f)]
+    rows = _read_labels(out / PENDING)
     found = [r.get("item_id", "") for r in rows]
     unknown = sorted(set(found) - set(items))
     missing = sorted(set(items) - set(found))
@@ -164,5 +184,6 @@ def measure_agreement(out: Path, seed: int) -> dict[str, Any]:
         "kinds": {k: agreement(p, seed) for k, p in pairs.items() if p},
         "disagreements": disagreements,
     }
-    (out / AGREEMENT).write_text(dumps(result), encoding="utf-8")
+    if result["labelled"]:
+        (out / AGREEMENT).write_text(dumps(result), encoding="utf-8")
     return result
