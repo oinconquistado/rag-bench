@@ -1,0 +1,3 @@
+# Retrieval and storage
+
+`Embedder` protocol (local `intfloat/multilingual-e5-small` with `query: `/`passage: ` prefixes, or an OpenAI-compatible API) behind a content-addressed SQLite cache keyed by (model, sha256 of text). `VectorStore` protocol with `PgVectorStore` (one `rb_*` table per `IndexConfig`, HNSW, cosine) and `MemoryStore` for tests. Every entry point that reaches Postgres goes through `ragbench.store.guard`. Local database: `docker compose up -d` starts `pgvector/pgvector:pg17` on `127.0.0.1:5432`; `docker/initdb/001-vector.sql` creates the `vector` extension on a fresh volume. Status: database only (SPEC Phase 2 builds the rest).

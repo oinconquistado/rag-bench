@@ -1,0 +1,3 @@
+# LLM and prompts
+
+One OpenAI-compatible client, `ragbench.llm.LLMClient`, for generation and judging; the provider (GitHub Models, OpenAI, Ollama) is chosen by `LLM_BASE_URL` and the model ids, never by code branches. It owns the response cache, retries with backoff, timeouts, token counts and error codes. Prompts are files under `src/ragbench/prompts/` and part of the measurement hash. Settings (`ragbench.config.Settings`) read `LLM_BASE_URL`, `LLM_API_KEY` (a secret, never printed), `GEN_MODEL` and `JUDGE_MODEL`, and refuse a judge equal to the generator. Status: settings only (SPEC Phase 3 builds the client).
