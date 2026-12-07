@@ -1,0 +1,24 @@
+# The eval smoke (AGENTS.md › Testing, ADR 0011): 15 fixed dev questions, in proportion
+# to dev's categories, on the default configuration (the `ask` defaults: 1000/0, top 5).
+# Each question costs 4 calls (generation and three judges) plus any JSON retries:
+# 60 calls planned, 90 allowed.
+name: cdc-smoke
+corpus: data/corpus
+golden: data/golden/cdc.yaml
+split: dev
+questions: [q002, q004, q007, q010, q012, q015,   # factual (6 of 8)
+            q031, q035, q038,                     # multi_trecho (3 of 4)
+            q043, q044, q045, q046,               # coloquial (4 of 6)
+            q061, q063]                           # nao_respondivel (2 of 3; q062 is borderline)
+embedding: { provider: local, model: intfloat/multilingual-e5-small }
+generator: { model: gemini-3.5-flash-lite, temperature: 0 }
+judge: { model: gemini-3.8-flash, temperature: 0 }
+grid:
+  chunker: [fixed]
+  chunk_size: [1000]
+  overlap: [0]
+  top_k: [5]
+coverage_threshold: 0.5
+limits: { concurrency: 2, max_calls: 90, breaker_failures: 3 }
+pricing: {}
+seed: 42

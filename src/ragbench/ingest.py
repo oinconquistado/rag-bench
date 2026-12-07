@@ -89,3 +89,12 @@ def load_corpus(root: Path) -> list[Document]:
     )
     docs = [load_document(p, root) for p in paths]
     return sorted(docs, key=lambda d: d.doc_id)
+
+
+def corpus_public(corpus: Path) -> bool:
+    """`public: true` in the corpus's SOURCES.md; anything else (no file, no flag) is
+    private, so a run of it never reaches Pages, an artifact or a PR comment."""
+    sources = corpus / MANIFEST
+    if not sources.exists():
+        return False
+    return re.search(r"^public:\s*true\s*$", sources.read_text(encoding="utf-8"), re.M) is not None

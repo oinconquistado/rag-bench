@@ -8,7 +8,7 @@ Decision records: `docs/adr/0002-free-tier-infrastructure.md`, `docs/adr/0008-ru
 
 ## Running (`ragbench.runner`, `ragbench run`)
 
-`ragbench run experiments/grid.yaml [--stage full|retrieval] [--limit N] [--max-calls N] [--stop-at-budget] [--resume RUN_ID] [--runs-dir runs]`.
+`ragbench run experiments/grid.yaml [--stage full|retrieval] [--split dev|test] [--limit N] [--max-calls N] [--stop-at-budget] [--resume RUN_ID | --continue] [--runs-dir runs]`. `--continue` resumes the newest unfinished run that measures what the grid measures now (`runner.latest_resumable`), or starts one (after a complete grid: a new run, answered from the cache). Two runs started in the same second get a numbered suffix (`…Z-name-2`). Exit 0 complete; 3 stopped at the budget (`budget_reached`); 4 stopped by a failing provider. A grid may list `questions`: exactly those reviewed ids of `split` (the smoke, `experiments/smoke.yaml`); one missing refuses the run.
 
 1. Select the reviewed questions of `split` (first N by id with `--limit`) and of the shortlist split; none → `golden_empty`.
 2. **Stage 1** (`runner.stage1`): index once per `IndexConfig`, retrieve once per question at the largest k, score Recall@k/Hit@k/MRR per config → `retrieval.jsonl`. No model.
@@ -19,7 +19,7 @@ Decision records: `docs/adr/0002-free-tier-infrastructure.md`, `docs/adr/0008-ru
 
 ## Run files (`runs/<YYYYMMDDTHHMMSSZ>-<name>/`, git-ignored, written by the runner only)
 
-- `manifest.json`: run id, created_at, stage, `metrics_version`, `grid_hash`, `measurement_hash`, the grid, split, question ids, shortlist, estimated calls, models, library versions, seed, and one session per start/resume (UTC start, git SHA, dirty flag, calls, status, code).
+- `manifest.json`: run id, created_at, stage, `limit`, `corpus_public` (from `SOURCES.md`, for the publish check), `metrics_version`, `grid_hash`, `measurement_hash`, the grid, split, question ids, shortlist, estimated calls, models, library versions, seed, and one session per start/resume (UTC start, git SHA, dirty flag, calls, status, code).
 - `retrieval.jsonl`: per (config, question) — split, category, answerable, retrieved passages (`chunk_id`, `doc`, `start`, `end`, `score`), `retrieval` scores or `null`.
 - `results.jsonl`: per (config, question) of the shortlist — retrieved passages, `context_chars`, `answer`, `citations`, `generation` (served model, tokens, latency, cached, error), `judges` (score, error, verdict, usage per judge), `scores` (faithfulness, coverage, correct_abstention, false_abstention), `errors` (metric → code).
 - `summary.json`: hashes, stage, split, question ids, shortlist, `retrieval` (config → split → metric → mean, n) and `answers` (config → n, errors, error_rate, flagged, metrics with mean/n/errors/error_rate, by_category, operational). No dates.

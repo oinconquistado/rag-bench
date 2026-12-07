@@ -138,6 +138,7 @@ class GridConfig(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     name: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_-]*$")  # part of a run id
+    questions: list[str] | None = None  # evaluate exactly these ids of `split` (the smoke)
     corpus: Path
     golden: Path
     split: Split = "test"

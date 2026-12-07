@@ -12,7 +12,7 @@
 | T3 | T1 + whole unit suite, integration suite (`-m integration`), eval smoke (`-m "eval and smoke"`), `metrics-version` (`python -m ragbench.version_check`) |
 | T4 | T3 + `actionlint`, `pip-audit` |
 
-A pytest step that collects nothing (exit code 5) is **N/A** with its reason only where that is legitimate: report templates, integration and eval smoke before they exist, and testmon finding no affected test. An empty whole unit suite is a failure.
+A pytest step that collects nothing (exit code 5) is **N/A** with its reason only where that is legitimate: report templates and integration before they exist, and testmon finding no affected test. An empty whole unit suite is a failure. The `eval-smoke` step checks first that it can run (`gate.smoke_ready`: an `LLM_API_KEY` and the 15 smoke questions reviewed): if not, it is N/A with the reason locally and a failure in CI (`CI` set).
 
 ## Test markers
 
@@ -30,4 +30,6 @@ The T3 and T4 gates run the integration suite: `docker compose up -d` first.
 ## Workflows
 
 - `ci.yml` — every push and PR, two jobs. `checks`: `uv sync --locked` then `uv run gate --tier T2` (no network, no models). `integration`: a `pgvector/pgvector:pg17` service container on `localhost:5432` and `uv run pytest -m integration`, with the Hugging Face cache kept by `actions/cache`. Least privilege (`contents: read`); actions pinned by commit SHA with the tag in a comment.
-- `eval-smoke.yml`, `eval-full.yml` — SPEC Phase 10, shaped by `docs/adr/0002-free-tier-infrastructure.md`: free tier only, two-stage grid, opt-in daily resumable full run.
+- `eval-smoke.yml` — PRs into `main` from this repository's `development`: the smoke (`experiments/smoke.yaml`) on the PR's code and on `main`'s (own databases, shared content-addressed caches saved even on failure; any failure on `main`'s side = no base), `ragbench compare`, then a separate no-secret, no-checkout job with `pull-requests: write` posts or updates the comment. Needs the `LLM_API_KEY` secret.
+- `eval-full.yml` — `main` only; manual (`max_calls`, `publish`) or the daily schedule when the repository variable `EVAL_FULL_SCHEDULE` is `on`. `ragbench run experiments/grid.yaml --continue --stop-at-budget`: exit 3 (budget spent) is success, 4 (provider failing) a failure. `.cache` and `runs/` restored by prefix and saved under a unique key even after failure; an artifact only for a public corpus. A manual `publish` of a complete run builds `site/` cleanly with `ragbench report --for-pages` and deploys through the `github-pages` environment (add required reviewers there).
+- `tests/quality/test_workflows.py` pins the workflow rules (SHA pins, read-only default, per-job permissions, no `pull_request_target`, Pages only behind the environment, no secret or checkout in a PR-writing job). Decision record: `docs/adr/0011-evaluation-workflows-and-publishing.md`.
