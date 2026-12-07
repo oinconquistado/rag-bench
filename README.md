@@ -17,10 +17,11 @@ uv run gate --tier T2         # guards, ruff, mypy, testes unitários afetados
 ## Changelog
 
 - Fase 0: fundação — uv, ruff, mypy, pytest, script de gates, guards, `Settings`, pgvector local, CI.
+- Fase 1: ingestão (`.md`, `.txt`, `.html`), normalização, `FixedChunker` com offsets, corpus do CDC, `ragbench ingest --dry-run`.
 
 ## Measurement changelog
 
-_Nenhuma medição ainda._
+- Fase 1: normalização do texto e regras de corte do `FixedChunker` definidas (ADR 0001). Ainda sem `METRICS_VERSION` nem execuções; nenhum número muda.
 
 ## Lessons learned
 
