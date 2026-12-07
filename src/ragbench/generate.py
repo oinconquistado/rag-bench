@@ -11,7 +11,7 @@ from ragbench.store.base import ScoredChunk
 
 ABSTENTION = "Não encontrei essa informação na base."
 NO_PASSAGES = "(nenhum trecho foi recuperado)"
-_CITATION = re.compile(r"\[(\d+)\]")
+_CITATION = re.compile(r"\[(\d+(?:\s*,\s*\d+)*)\]")
 
 
 @dataclass(frozen=True)
@@ -39,8 +39,8 @@ def build_messages(question: str, hits: Sequence[ScoredChunk]) -> tuple[dict[str
 
 
 def citations(text: str, passages: int) -> list[int]:
-    """Distinct passage numbers cited as [n], in order, ignoring numbers out of range."""
-    found = (int(n) for n in _CITATION.findall(text))
+    """Distinct passage numbers cited as [n] or [n, m], sorted, ignoring out-of-range ones."""
+    found = (int(n) for group in _CITATION.findall(text) for n in group.split(","))
     return sorted({n for n in found if 1 <= n <= passages})
 
 

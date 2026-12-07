@@ -125,6 +125,46 @@ def test_the_openai_backend_sends_the_request_and_reads_usage() -> None:
     assert seen["response_format"] == {"type": "json_object"}
 
 
+def reply(choices: list[dict[str, Any]]) -> httpx.Response:
+    return httpx.Response(200, json={
+        "id": "x", "object": "chat.completion", "created": 0, "model": "gen", "choices": choices,
+        "usage": {"prompt_tokens": 42, "completion_tokens": 512, "total_tokens": 554},
+    })  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    ("choices", "code"),
+    [
+        ([], "llm_empty_answer"),
+        ([{"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": None}}],
+         "llm_empty_answer"),
+        ([{"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": " "}}],
+         "llm_empty_answer"),
+        ([{"index": 0, "finish_reason": "length",
+           "message": {"role": "assistant", "content": "Sim, o prazo"}}], "llm_truncated"),
+    ],
+)  # fmt: skip
+def test_a_reply_that_is_not_an_answer_becomes_a_code(
+    choices: list[dict[str, Any]], code: str
+) -> None:
+    with pytest.raises(LLMError) as raised:
+        openai_backend(lambda request: reply(choices)).complete(REQUEST)
+    assert raised.value.code == code
+
+
+def test_an_unset_max_tokens_is_not_sent() -> None:
+    seen: dict[str, Any] = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.update(json.loads(request.content))
+        message = {"role": "assistant", "content": "ok"}
+        return reply([{"index": 0, "finish_reason": "stop", "message": message}])
+
+    openai_backend(handler).complete(REQUEST)
+    assert "max_tokens" not in seen
+    assert "response_format" not in seen
+
+
 @pytest.mark.parametrize(
     ("status", "code"),
     [(429, "llm_rate_limited"), (500, "llm_server_error"), (503, "llm_server_error"),

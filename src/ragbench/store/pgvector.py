@@ -12,6 +12,7 @@ from psycopg import sql
 
 from ragbench.chunking import Chunk
 from ragbench.config import IndexConfig
+from ragbench.errors import RagbenchError
 from ragbench.store.base import IndexMissing, ScoredChunk
 from ragbench.store.guard import check_database_url, check_table_name
 
@@ -22,7 +23,12 @@ HNSW_EF_SEARCH = 400  # >= the largest table we search, so HNSW returns the exac
 class PgVectorStore:
     def __init__(self, url: str) -> None:
         check_database_url(url)
-        self._conn = psycopg.connect(url, autocommit=True, connect_timeout=CONNECT_TIMEOUT_SECONDS)
+        try:
+            self._conn = psycopg.connect(
+                url, autocommit=True, connect_timeout=CONNECT_TIMEOUT_SECONDS
+            )
+        except psycopg.OperationalError:
+            raise RagbenchError("db_unreachable", "is `docker compose up -d` running?") from None
         self._conn.execute("CREATE EXTENSION IF NOT EXISTS vector")
         register_vector(self._conn)
         self._conn.execute(sql.SQL("SET hnsw.ef_search = {}").format(HNSW_EF_SEARCH))

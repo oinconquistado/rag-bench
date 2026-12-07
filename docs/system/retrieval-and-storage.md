@@ -8,7 +8,7 @@ Decision record: `docs/adr/0003-embeddings-and-vector-search.md`.
 
 ## Stores (`ragbench.store`)
 
-`VectorStore` protocol: `add(index, chunks, vectors) -> new rows`, `chunk_ids(index)` (empty when the index does not exist), `search(index, vector, top_k) -> [ScoredChunk]` (cosine, descending, ties by chunk id; `IndexMissing`, code `index_missing`, when the index was never built, in every store), `drop(index)`. `MemoryStore` is exact and in-process (unit tests, and the reference pgvector is checked against). `PgVectorStore` keeps one table per `IndexConfig` (`IndexConfig.table_name`: `rb_<chunker>_<size>_<overlap>_<model sha256[:12]>`) with columns `id, doc_id, start_offset, end_offset, text, embedding vector(dim)`, an HNSW cosine index and `hnsw.ef_search = 400`; it creates the `vector` extension if missing.
+`VectorStore` protocol: `add(index, chunks, vectors) -> new rows`, `chunk_ids(index)` (empty when the index does not exist), `search(index, vector, top_k) -> [ScoredChunk]` (cosine, descending, ties by chunk id; `IndexMissing`, code `index_missing`, when the index was never built, in every store), `drop(index)`. `MemoryStore` is exact and in-process (unit tests, and the reference pgvector is checked against). `PgVectorStore` keeps one table per `IndexConfig` (`IndexConfig.table_name`: `rb_<chunker>_<size>_<overlap>_<model sha256[:12]>`) with columns `id, doc_id, start_offset, end_offset, text, embedding vector(dim)`, an HNSW cosine index and `hnsw.ef_search = 400`; it creates the `vector` extension if missing; a failed connection is `db_unreachable`.
 
 ## The database guard (`ragbench.store.guard`)
 

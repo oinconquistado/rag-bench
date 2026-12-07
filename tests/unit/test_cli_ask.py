@@ -44,6 +44,26 @@ def test_ask_from_the_command_line(tmp_path: Path, monkeypatch: pytest.MonkeyPat
     assert "Art. 49" in result.output
 
 
+def test_ask_without_llm_settings_exits_with_the_code_only() -> None:
+    result = CliRunner().invoke(cli.app, ["ask", "posso devolver?"])
+    assert result.exit_code == 1
+    assert "config_missing" in result.output
+    assert "Traceback" not in result.output
+    assert result.exception is None or isinstance(result.exception, SystemExit)
+
+
+def test_ask_on_an_index_never_built_exits_with_the_code_only(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(factory, "open_store", lambda settings: MemoryStore())
+    monkeypatch.setattr(factory, "base_embedder", lambda settings: FakeEmbedder())
+    monkeypatch.setenv("GEN_MODEL", "gen")
+    monkeypatch.setenv("LLM_BASE_URL", "http://localhost:11434/v1")
+    result = CliRunner().invoke(cli.app, ["ask", "posso devolver?", "--cache", str(tmp_path / "e")])
+    assert result.exit_code == 1
+    assert "index_missing" in result.output
+
+
 def test_missing_llm_settings_are_named(monkeypatch: pytest.MonkeyPatch) -> None:
     for name in ("LLM_BASE_URL", "GEN_MODEL", "LLM_API_KEY"):
         monkeypatch.delenv(name, raising=False)

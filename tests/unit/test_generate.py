@@ -42,6 +42,10 @@ def test_an_answer_cites_its_passages() -> None:
     assert citations(text, passages=3) == [1, 2]
 
 
+def test_citations_listed_in_one_bracket_are_read() -> None:
+    assert citations("Sim [1, 3] e também [2 ,1].", passages=3) == [1, 2, 3]
+
+
 def test_generating_an_answer(tmp_path: Path) -> None:
     backend = FakeLLM(["Sim, em até 7 dias [1]."])
     llm = LLMClient(backend, tmp_path / "llm.sqlite")

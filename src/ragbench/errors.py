@@ -11,9 +11,11 @@ ErrorCode = Literal[
     "llm_auth",
     "llm_bad_request",
     "llm_connection",
+    "llm_empty_answer",
     "llm_rate_limited",
     "llm_server_error",
     "llm_timeout",
+    "llm_truncated",
 ]
 
 

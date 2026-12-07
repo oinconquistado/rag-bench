@@ -2,7 +2,7 @@
 
 It owns the content-addressed response cache, bounded retries with exponential backoff
 (honouring Retry-After), a concurrency semaphore, token counts and latency. Providers
-(GitHub Models, OpenAI, Ollama, any OpenAI-compatible API) differ only by base URL.
+(Gemini, OpenAI, Ollama, any OpenAI-compatible API) differ only by base URL.
 """
 
 import hashlib
@@ -80,13 +80,20 @@ class OpenAIChatBackend:
                 model=request.model,
                 messages=list(request.messages),  # type: ignore[arg-type]
                 temperature=request.temperature,
-                max_tokens=request.max_tokens,
+                max_tokens=request.max_tokens if request.max_tokens is not None else openai.omit,
                 response_format={"type": "json_object"} if request.json_mode else openai.omit,
             )
         except openai.APIError as error:
             raise _to_llm_error(error) from None
+        if not response.choices:
+            raise LLMError("llm_empty_answer")
+        choice = response.choices[0]
+        if choice.finish_reason == "length":
+            raise LLMError("llm_truncated")  # e.g. reasoning used up max_tokens
+        text = choice.message.content or ""
+        if not text.strip():
+            raise LLMError("llm_empty_answer")
         usage = response.usage
-        text = response.choices[0].message.content or ""
         return text, usage.prompt_tokens if usage else 0, usage.completion_tokens if usage else 0
 
 
