@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from ragbench import factory
 from ragbench.config import GridConfig
 from ragbench.embeddings import CachedEmbedder
 from ragbench.generate import ABSTENTION
@@ -139,3 +140,13 @@ def failing_after(limit: int) -> FakeLLM:
         return respond(request)
 
     return FakeLLM(responder=responder)
+
+
+@pytest.fixture
+def backend(monkeypatch: pytest.MonkeyPatch, world: Path) -> FakeLLM:
+    store, fake = MemoryStore(), FakeLLM(responder=respond)
+    monkeypatch.setattr(factory, "open_store", lambda settings: store)
+    monkeypatch.setattr(factory, "base_embedder", lambda settings, spec=None: FakeEmbedder())
+    monkeypatch.setattr(factory, "llm_client", lambda settings, cache=None, limits=None:
+                        LLMClient(fake, world / "llm.sqlite", sleep=lambda s: None))  # fmt: skip
+    return fake

@@ -1,34 +1,65 @@
-"""pgvector store: one `rb_*` table per IndexConfig, HNSW index, cosine distance.
+"""pgvector store: one `rb_*` table per IndexConfig, HNSW index, cosine distance; and the
+published report (`rb_site`).
 
 Every connection goes through `check_database_url` first (ragbench.store.guard).
 """
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 
 import numpy as np
 import psycopg
 from pgvector.psycopg import register_vector
 from psycopg import sql
+from psycopg.rows import TupleRow
 
 from ragbench.chunking import Chunk
 from ragbench.config import IndexConfig
 from ragbench.errors import RagbenchError
 from ragbench.store.base import IndexMissing, ScoredChunk
 from ragbench.store.guard import check_database_url, check_table_name
+from ragbench.store.site import SITE_TABLE
 
 CONNECT_TIMEOUT_SECONDS = 5
 HNSW_EF_SEARCH = 400  # >= the largest table we search, so HNSW returns the exact top-k
 
 
+def _connect(url: str) -> psycopg.Connection[TupleRow]:
+    check_database_url(url)
+    try:
+        conn = psycopg.connect(url, autocommit=True, connect_timeout=CONNECT_TIMEOUT_SECONDS)
+    except psycopg.OperationalError:
+        raise RagbenchError("db_unreachable", "is `docker compose up -d` running?") from None
+    return conn
+
+
+class PgSiteStore:
+    def __init__(self, url: str) -> None:
+        self._conn = _connect(url)
+        self._table = sql.Identifier(SITE_TABLE)
+        self._conn.execute(
+            sql.SQL(
+                "CREATE TABLE IF NOT EXISTS {} (path text PRIMARY KEY, body bytea NOT NULL)"
+            ).format(self._table)
+        )
+
+    def replace(self, files: Mapping[str, bytes]) -> None:
+        with self._conn.transaction(), self._conn.cursor() as cur:
+            cur.execute(sql.SQL("DELETE FROM {}").format(self._table))
+            cur.executemany(
+                sql.SQL("INSERT INTO {} (path, body) VALUES (%s, %s)").format(self._table),
+                sorted(files.items()),
+            )
+
+    def get(self, path: str) -> bytes | None:
+        row = self._conn.execute(
+            sql.SQL("SELECT body FROM {} WHERE path = %s").format(self._table), (path,)
+        ).fetchone()
+        return bytes(row[0]) if row else None
+
+
 class PgVectorStore:
     def __init__(self, url: str) -> None:
-        check_database_url(url)
-        try:
-            self._conn = psycopg.connect(
-                url, autocommit=True, connect_timeout=CONNECT_TIMEOUT_SECONDS
-            )
-        except psycopg.OperationalError:
-            raise RagbenchError("db_unreachable", "is `docker compose up -d` running?") from None
+        self._conn = _connect(url)
         self._conn.execute("CREATE EXTENSION IF NOT EXISTS vector")
         register_vector(self._conn)
         self._conn.execute(sql.SQL("SET hnsw.ef_search = {}").format(HNSW_EF_SEARCH))

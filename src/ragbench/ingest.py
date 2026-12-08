@@ -93,7 +93,7 @@ def load_corpus(root: Path) -> list[Document]:
 
 def corpus_public(corpus: Path) -> bool:
     """`public: true` in the corpus's SOURCES.md; anything else (no file, no flag) is
-    private, so a run of it never reaches Pages, an artifact or a PR comment."""
+    private, so a run of it is never published or pasted in a PR."""
     sources = corpus / MANIFEST
     if not sources.exists():
         return False

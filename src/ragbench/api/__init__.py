@@ -15,13 +15,13 @@ from typing import Annotated, Any
 
 from fastapi import Depends, FastAPI, Form, Header, Request
 from fastapi.responses import HTMLResponse, JSONResponse
-from fastapi.staticfiles import StaticFiles
 from jinja2 import Environment, PackageLoader, StrictUndefined
 from pydantic import BaseModel, Field, SecretStr, model_validator
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 from starlette.responses import Response
 
 from ragbench import factory
+from ragbench.api.site import router as site_router
 from ragbench.config import GeneratorConfig, IndexConfig, JudgeConfig, Settings, load_grid
 from ragbench.embeddings import CachedEmbedder
 from ragbench.errors import RagbenchError
@@ -40,6 +40,7 @@ STATUS = {
     "index_missing": 409,
     "index_stale": 409,
     "run_not_found": 404,
+    "site_not_found": 404,
     "db_unreachable": 503,
     "db_target_refused": 503,
 }
@@ -80,7 +81,7 @@ def get_runs_dir() -> Path:
 
 ServicesDep = Annotated[Services, Depends(get_services)]
 app = FastAPI(title="rag-bench", version="0.1.0")
-app.mount("/site", StaticFiles(directory="site", html=True, check_dir=False), name="site")
+app.include_router(site_router)
 templates = Environment(
     loader=PackageLoader("ragbench.api", "templates"),
     autoescape=True,

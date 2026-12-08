@@ -11,6 +11,7 @@ from ragbench.config import GeneratorConfig, IndexConfig, Settings, Split, load_
 from ragbench.errors import RagbenchError
 from ragbench.generate import generate
 from ragbench.ingest import load_corpus
+from ragbench.jobs import publish_run
 from ragbench.report import build_report
 from ragbench.report.compare import compare_runs
 from ragbench.report.publish import check_publishable
@@ -30,6 +31,9 @@ app = typer.Typer(
 
 app.add_typer(golden_cli.app, name="golden")
 app.add_typer(judge_cli.app, name="judge")
+
+
+AGREEMENT = Path("data/human_labels/agreement.json")
 
 
 def fail(error: RagbenchError) -> NoReturn:
@@ -160,7 +164,7 @@ def run(
     continue_latest: Annotated[
         bool, typer.Option("--continue", help="Resume the newest matching stopped run, if any.")
     ] = False,
-) -> None:
+) -> Path:
     """Run the grid: retrieval for every config, then generation and judging (resumable)."""
     settings = Settings()
     try:
@@ -193,6 +197,37 @@ def run(
         typer.echo(f"resume with: ragbench run {grid_file}{again} --resume {outcome.run_dir.name}")
         # 3: the budget was spent as planned (a daily job succeeds); 4: the provider failed
         raise typer.Exit(code=3 if outcome.code == "budget_reached" else 4)
+    return outcome.run_dir
+
+
+@app.command(name="eval-job")
+def eval_job(
+    grid_file: Annotated[Path, typer.Argument(help="Grid YAML.")] = Path("experiments/grid.yaml"),
+    runs_dir: Annotated[Path, typer.Option(help="Where runs are written.")] = Path("runs"),
+) -> None:
+    """The scheduled evaluation (Railway, ADR 0013): off until RAGBENCH_EVAL_MAX_CALLS is set."""
+    settings = Settings()
+    if settings.ragbench_eval_max_calls is None:
+        typer.echo("eval: off (RAGBENCH_EVAL_MAX_CALLS is not set)")
+        return
+    index_grid(grid_file)
+    try:
+        run_dir = run(
+            grid_file, max_calls=settings.ragbench_eval_max_calls, stop_at_budget=True,
+            runs_dir=runs_dir, continue_latest=True,
+        )  # fmt: skip
+    except typer.Exit as stop:
+        if stop.exit_code == 3:
+            return  # the day's budget is spent: the next run continues the same run
+        raise
+    if settings.ragbench_publish != "on":
+        typer.echo("publish: off (RAGBENCH_PUBLISH is not on)")
+        return
+    agreement = AGREEMENT if AGREEMENT.exists() else None
+    problems = publish_run(run_dir, factory.open_site_store(settings), agreement)
+    typer.echo(
+        f"not published: {'; '.join(problems)}" if problems else f"published: {run_dir.name}"
+    )
 
 
 @app.command()
@@ -201,7 +236,7 @@ def report(
     out: Annotated[Path, typer.Option(help="Where the site is written.")] = Path("site"),
     agreement: Annotated[
         Path, typer.Option(help="Judge agreement (ragbench judge agreement), if measured.")
-    ] = Path("data/human_labels/agreement.json"),
+    ] = AGREEMENT,
     for_pages: Annotated[
         bool, typer.Option("--for-pages", help="Refuse unless the run may be published.")
     ] = False,

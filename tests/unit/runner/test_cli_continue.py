@@ -2,25 +2,12 @@
 
 from pathlib import Path
 
-import pytest
 from typer.testing import CliRunner
 
-from ragbench import cli, factory
-from ragbench.llm import LLMClient, LLMError
-from ragbench.store.memory import MemoryStore
-from tests.fakes import FakeEmbedder, FakeLLM
-from tests.unit.runner.conftest import respond
+from ragbench import cli
+from ragbench.llm import LLMError
+from tests.fakes import FakeLLM
 from tests.unit.runner.test_cli_run import write_grid
-
-
-@pytest.fixture
-def backend(monkeypatch: pytest.MonkeyPatch, world: Path) -> FakeLLM:
-    store, fake = MemoryStore(), FakeLLM(responder=respond)
-    monkeypatch.setattr(factory, "open_store", lambda settings: store)
-    monkeypatch.setattr(factory, "base_embedder", lambda settings, spec=None: FakeEmbedder())
-    monkeypatch.setattr(factory, "llm_client", lambda settings, cache=None, limits=None:
-                        LLMClient(fake, world / "llm.sqlite", sleep=lambda s: None))  # fmt: skip
-    return fake
 
 
 def run(world: Path, *args: str) -> tuple[int, str]:

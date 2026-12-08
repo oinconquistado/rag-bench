@@ -1,6 +1,6 @@
 """The eval smoke: experiments/smoke.yaml against the real provider (about 60 calls).
 
-Runs with `-m "eval and smoke"` (the T3 gate, the eval-smoke workflow). Needs LLM_API_KEY
+Runs with `-m "eval and smoke"` (the T3 gate, before the promotion PR). Needs LLM_API_KEY
 and the 15 smoke questions reviewed; the gate reports it N/A locally when either is
 missing, and fails in CI. Uses the project's content-addressed caches.
 """
