@@ -53,13 +53,8 @@ services:
     networks:
       default:
         aliases: [ollama]
-    deploy:
-      resources:
-        reservations:
-          devices:
-            - driver: nvidia
-              count: all
-              capabilities: [gpu]
+    devices:
+      - nvidia.com/gpu=all  # CDI: the nvidia-container-toolkit generates the spec
 
   # Downloads the generator and the judge once (kept in the `ollama` volume), then exits.
   ollama-models:
@@ -71,7 +66,7 @@ services:
       - /bin/sh
       - -c
       - until ollama list >/dev/null 2>&1; do sleep 1; done;
-        ollama pull "${GEN_MODEL:-qwen2.5:3b}" && ollama pull "${JUDGE_MODEL:-gemma3:4b}"
+        ollama pull "${GEN_MODEL:-gemma3:4b}" && ollama pull "${JUDGE_MODEL:-qwen2.5:3b}"
 
 volumes:
   pgdata:
