@@ -47,6 +47,20 @@ class Services:
     api_token: SecretStr | None = None  # none configured: every model route is refused
 
 
+def pages_grid(grid: GridConfig, settings: Settings) -> GridConfig:
+    """The pages answer with GEN_MODEL and JUDGE_MODEL when set (a local model, ADR 0017),
+    the grid's own otherwise; validated again, so the judge still differs from the generator.
+    Runs read the grid file and never this."""
+    named = {
+        "generator": (grid.generator, settings.gen_model),
+        "judge": (grid.judge, settings.judge_model),
+    }
+    update = {
+        key: entry.model_dump() | {"model": model} for key, (entry, model) in named.items() if model
+    }
+    return GridConfig.model_validate(grid.model_dump() | update) if update else grid
+
+
 def _llm_or_none(settings: Settings, grid: GridConfig) -> LLMClient | None:
     try:
         return factory.llm_client(settings, limits=grid.limits)
@@ -56,7 +70,8 @@ def _llm_or_none(settings: Settings, grid: GridConfig) -> LLMClient | None:
 
 @lru_cache(maxsize=1)
 def get_services() -> Services:
-    settings, grid = Settings(), load_grid(GRID)
+    settings = Settings()
+    grid = pages_grid(load_grid(GRID), settings)
     return Services(
         embedder=factory.embedder(settings, spec=grid.embedding),
         store=factory.open_store(settings),

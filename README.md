@@ -12,6 +12,10 @@
 
 > **Aviso:** demonstração técnica. O corpus de exemplo (Código de Defesa do Consumidor) é usado só para avaliar recuperação e respostas; nada aqui é orientação jurídica.
 
+![Uma pergunta sobre o CDC respondida no playground, com o modelo local gemma3:4b na GPU, a nota do juiz e os trechos recuperados](docs/img/demo.gif)
+
+*O playground respondendo com um modelo local (`gemma3:4b` no Ollama, na GPU), julgado por outro (`qwen2.5:3b`). A espera da geração foi acelerada no GIF.*
+
 ## Sobre este projeto
 
 O rag-bench faz parte do meu **portfólio** ([@oinconquistado](https://github.com/oinconquistado)). Foi construído para mostrar, em código que roda, três coisas que costumam faltar em projetos de RAG:
@@ -250,6 +254,29 @@ Dá para ver o RAG funcionando antes de criar qualquer conta: sem chave de model
 
 Se você só quer isso, pule o `.env` e vá direto para o [caminho A](#caminho-a-docker-compose).
 
+### Modelo local: respostas sem chave, na sua máquina
+
+O Docker Compose também sobe o [Ollama](https://ollama.com) com dois modelos abertos: `gemma3:4b` gera as respostas e `qwen2.5:3b` faz o papel de juiz. Não precisa de chave nem de conta, e nada sai da sua máquina (ADR 0017).
+
+No `.env`:
+
+```bash
+LLM_BASE_URL=http://ollama:11434/v1      # pelo uv: http://localhost:11434/v1
+LLM_API_KEY=ollama                       # o Ollama ignora a chave; o cliente só exige uma
+GEN_MODEL=gemma3:4b
+JUDGE_MODEL=qwen2.5:3b
+RAGBENCH_API_TOKEN=<uma senha que você inventa>
+```
+
+E suba com o perfil do Ollama:
+
+```bash
+docker compose --profile app --profile ollama-gpu up --build   # placa NVIDIA (precisa do nvidia-container-toolkit)
+docker compose --profile app --profile ollama up --build       # sem GPU: roda na CPU, bem mais devagar
+```
+
+Na primeira vez, o serviço `ollama-models` baixa os dois modelos (cerca de 5 GB, guardados num volume do Docker). Numa GPU com 6 GB, os dois cabem juntos: numa RTX 4050 de notebook, uma pergunta nova (gerar e julgar) leva de 10 a 20 segundos. Os números do benchmark continuam vindo dos modelos da grade (Gemini): o modelo local só responde nas telas, e um juiz de 3B erra mais que o do benchmark.
+
 ### A chave gratuita da Gemini API
 
 A chave é sua e fica só na sua máquina: o repositório não traz chave nenhuma, porque uma chave publicada no GitHub é copiada por robôs em minutos.
@@ -315,7 +342,7 @@ uv run ragbench report runs/<id>                       # abra site/index.html no
 - Validação do juiz: `uv run ragbench run experiments/grid.yaml --split dev`, `uv run ragbench judge sample runs/<id> --n 40`, rotule a coluna `human` de `data/human_labels/pending.csv` e rode `uv run ragbench judge agreement`.
 - Codespaces: o `.devcontainer/` instala tudo; cadastre `LLM_API_KEY` e `RAGBENCH_API_TOKEN` como secrets do Codespaces e mantenha a porta 8000 privada.
 
-Outro provedor remoto compatível com OpenAI (como a OpenAI) funciona trocando `LLM_BASE_URL`, a chave e os modelos; nenhum código muda. Não há LLM local: `LLM_BASE_URL` e `LLM_API_KEY` são obrigatórias para chamar um modelo.
+Outro provedor compatível com OpenAI (a OpenAI, ou o Ollama local da seção acima) funciona trocando `LLM_BASE_URL`, a chave e os modelos; nenhum código muda. Nas telas, `GEN_MODEL` e `JUDGE_MODEL` escolhem os modelos; `ragbench run` sempre usa os da grade.
 
 ## Referência da CLI
 
@@ -334,6 +361,14 @@ Outro provedor remoto compatível com OpenAI (como a OpenAI) funciona trocando `
 Códigos de saída do `run`: 0 completa, 3 parou no orçamento (`budget_reached`, retomável), 4 parou por provedor falhando (disjuntor). Toda falha é um código (`golden_empty`, `budget_exceeded`, `run_mismatch`, `index_stale`, `llm_rate_limited`, `judge_invalid_json`, `db_unreachable`...), nunca o texto do provedor, que pode ecoar a entrada.
 
 ## API e playground
+
+| Playground (tema claro) | Playground (tema escuro) |
+|---|---|
+| ![Playground no tema claro: a resposta sobre o direito de arrependimento cita o art. 49](docs/img/playground-light.png) | ![O mesmo playground no tema escuro](docs/img/playground-dark.png) |
+
+![Tela de upload: um regulamento de biblioteca medido nas oito configurações e quatro perguntas geradas e julgadas pelo modelo local](docs/img/upload.png)
+
+*A tela de upload mede um documento seu (aqui, um regulamento de biblioteca escrito para o exemplo). A recuperação é medida nas oito configurações; as respostas e o juiz usam o modelo local. Na P1, o juiz de 3B marcou como abstenção indevida uma resposta correta: é o tipo de erro de um juiz pequeno, e por isso os números do benchmark vêm dos modelos da grade.*
 
 `uv run uvicorn ragbench.api:app` (caminho B) ou `docker compose --profile app up` (caminho A) sobe uma API FastAPI em 127.0.0.1:8000.
 
@@ -518,6 +553,7 @@ O código é distribuído sob a [licença MIT](LICENSE). O corpus de exemplo nã
 - Visual do playground e de `/upload` refeito a partir do design no canvas: paleta clara e escura, fontes do design (Montserrat, IBM Plex, Lora) empacotadas e servidas pela própria API em `/static/`, e chave de tema com ícones Tabler que lembra a escolha no navegador (ADR 0015).
 - Só local (ADR 0016): o projeto saiu do Railway e roda na máquina de quem testa. `docker compose --profile app up --build` sobe o Postgres e a API em http://localhost:8000; saem `ragbench eval-job`, o relatório servido em `/site/` e o gate no build da imagem. README com os dois caminhos (Docker Compose e uv) e o token de acesso explicado.
 - Sem chave, o projeto já mostra o RAG funcionando: o playground exibe os trechos recuperados e o upload mede a recuperação, sem token; o token passa a proteger só o que chama o modelo. README com o passo a passo da chave gratuita da Gemini.
+- Modelo local para as telas (ADR 0017): o Docker Compose sobe o Ollama, na GPU (`--profile ollama-gpu`) ou na CPU (`--profile ollama`), com `gemma3:4b` gerando e `qwen2.5:3b` julgando; as telas usam `GEN_MODEL`/`JUDGE_MODEL`, e o benchmark continua com os modelos da grade.
 
 ## Measurement changelog
 
