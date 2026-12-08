@@ -1,6 +1,6 @@
 # ADR 0013 — CI, the scheduled evaluation and the report on Railway
 
-- Status: accepted; decision 3 revised the same day (manual operation, to spend little of Railway: a portfolio project). Verified locally, with a probe service and by manual deploys to `api` and `eval`; no model call, no publish yet
+- Status: superseded by ADR 0016 (local only; no eval job, no published site, no gate in the image build). Was: accepted; decision 3 revised the same day (manual operation, to spend little of Railway: a portfolio project). Verified locally, with a probe service and by manual deploys to `api` and `eval`; no model call, no publish yet
 - Date: 2026-12-08
 - Supersedes ADR 0011; amends ADR 0002 decisions 1, 3 and 5 and ADR 0012 decision 2
 

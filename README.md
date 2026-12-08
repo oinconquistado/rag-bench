@@ -18,7 +18,7 @@ O rag-bench faz parte do meu **portfólio** ([@oinconquistado](https://github.co
 
 1. **O ciclo completo de RAG**, da ingestão à resposta citada: normalização, chunking com offsets, embeddings locais, pgvector com HNSW, geração com citação e abstenção, API e playground.
 2. **Avaliação rigorosa, inclusive do avaliador:** métricas de recuperação determinísticas, juízes LLM com saída validada, intervalos por bootstrap, comparação pareada e a concordância do juiz com rótulos humanos cegos (κ de Cohen).
-3. **Engenharia que protege o número:** fronteiras entre módulos e saídas HTML são vigiadas por testes estáticos, e um commit vermelho nem chega a virar imagem; as regras da medição, por testes unitários e de propriedade e por um gate que exige subir a `METRICS_VERSION`; cada decisão vira um ADR; nenhuma execução paga começa sem dizer quanto vai custar.
+3. **Engenharia que protege o número:** fronteiras entre módulos e saídas HTML são vigiadas por testes estáticos, e um gate por nível de mudança roda antes de todo merge; as regras da medição, por testes unitários e de propriedade e por um gate que exige subir a `METRICS_VERSION`; cada decisão vira um ADR; nenhuma execução paga começa sem dizer quanto vai custar.
 
 O README é propositalmente técnico: é a vitrine do projeto. Se você só quer rodar, pule para [Início rápido](#início-rápido).
 
@@ -217,7 +217,7 @@ Toda média sai com IC de 95% por bootstrap percentil (1000 reamostragens, semen
 - `site/playground.html`: todas as perguntas avaliadas com a resposta de cada configuração;
 - `site/summary.md` e `site/quality.svg`: a versão curta para o PR de promoção e para este README.
 
-No Railway, o job de avaliação publica o relatório de uma execução publicável, e a API o serve em `/site/` (ADR 0013).
+O relatório é gerado na sua máquina (`ragbench report`) e abre direto do disco; nada é publicado na internet (ADR 0016).
 
 Tudo em PT-BR (vírgula decimal, intervalos como `0,62 [0,50; 0,88]`), sem JavaScript.
 
@@ -233,18 +233,53 @@ Nenhum número aqui será preenchido com dados de teste, perguntas não revisada
 
 ## Início rápido
 
-Pré-requisitos: [uv](https://docs.astral.sh/uv/), Docker e uma chave gratuita da Gemini API ([Google AI Studio](https://aistudio.google.com/)). No plano gratuito, o Google pode usar o conteúdo enviado para melhorar seus produtos; o corpus é legislação pública e o golden set não tem dados pessoais.
+Tudo roda na sua máquina: não há servidor na nuvem e nada fica exposto na internet (ADR 0016). Há dois caminhos:
+
+| Quero... | Caminho | Preciso de |
+|---|---|---|
+| Abrir o playground, perguntar sobre o CDC e medir um documento meu | [A: Docker Compose](#caminho-a-docker-compose) | Docker e uma chave da Gemini API |
+| Rodar o benchmark, gerar o relatório ou mexer no código | [B: uv](#caminho-b-uv) | [uv](https://docs.astral.sh/uv/), Docker e uma chave da Gemini API |
+
+A chave da Gemini API é gratuita ([Google AI Studio](https://aistudio.google.com/)). No plano gratuito, o Google pode usar o conteúdo enviado para melhorar seus produtos; o corpus é legislação pública e o golden set não tem dados pessoais. Quem paga cada chamada é a sua chave: as telas e a CLI dizem o custo antes de gastar.
+
+### O arquivo `.env` (os dois caminhos)
 
 ```bash
 git clone https://github.com/oinconquistado/rag-bench && cd rag-bench
-uv sync
 cp .env.example .env
-# preencha no .env:
-#   LLM_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/
-#   LLM_API_KEY=<sua chave>
-#   GEN_MODEL=gemini-3.5-flash-lite
-#   JUDGE_MODEL=gemini-3.8-flash
-docker compose up -d                                   # Postgres 17 + pgvector em 127.0.0.1:5432
+```
+
+Preencha no `.env`:
+
+```bash
+LLM_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/
+LLM_API_KEY=<sua chave>
+GEN_MODEL=gemini-3.5-flash-lite
+JUDGE_MODEL=gemini-3.8-flash
+RAGBENCH_API_TOKEN=<uma senha que você inventa>
+```
+
+**O token de acesso** é uma senha sua, não da Gemini. As telas pedem esse valor no campo "Token de acesso" antes de qualquer pergunta que chame o modelo; sem ele configurado, a API recusa todas (`access_denied`), então nunca gasta a chave por engano. A API só aceita conexões da própria máquina e recusa pedidos vindos de outro site (403), para que uma página aberta no navegador não use a sua chave.
+
+### Caminho A: Docker Compose
+
+```bash
+docker compose --profile app up --build
+```
+
+Na primeira vez, o Docker constrói a imagem (alguns minutos: instala as dependências e baixa o modelo de embeddings e5) e a API indexa o CDC nas configurações da grade, sem chamar modelo. Quando o log mostrar `Uvicorn running`, abra **http://localhost:8000**.
+
+- **Playground (`/`):** escreva uma pergunta sobre o Código de Defesa do Consumidor, escolha a configuração (`tamanho-sobreposição-top_k`, por exemplo `500-0-3`), digite o token e clique em Perguntar. Aparecem a resposta com citações, os trechos recuperados com offsets e score, e as notas do juiz (abstenção e fidelidade). Cada pergunta nova faz cerca de 3 chamadas; repetidas saem do cache.
+- **Medir um documento seu (`/upload`):** envie um `.md`, `.txt` ou `.html` (até 50 KB) e até 5 perguntas, cada uma com o trecho do documento que a responde. A recuperação é medida em todas as configurações, sem custo; gerar e julgar respostas é opcional e mostra o custo antes. O documento não é guardado.
+- **Parar:** `Ctrl+C`, ou `docker compose --profile app down`. Índices e caches ficam em volumes do Docker e a próxima subida é rápida; `docker compose --profile app down -v` apaga tudo.
+
+### Caminho B: uv
+
+Com o `.env` preenchido:
+
+```bash
+uv sync
+docker compose up -d                                   # só o Postgres 17 + pgvector, em 127.0.0.1:5432
 uv run ragbench golden validate                        # evidências localizadas no corpus
 uv run ragbench run experiments/grid.yaml --stage retrieval   # estágio 1: recuperação, sem modelo
 uv run ragbench run experiments/grid.yaml --limit 10   # estágio 2 em 10 perguntas do test
@@ -254,7 +289,7 @@ uv run ragbench report runs/<id>                       # abra site/index.html no
 - **Antes de rodar:** revise perguntas do golden set e marque `reviewed: true` (é uma tarefa humana), **nos dois splits**: a grade escolhe as configurações finalistas com as perguntas do `dev` e mede no `test`. Sem perguntas revisadas, `ragbench run` recusa com `golden_empty`. As 15 perguntas do smoke (`experiments/smoke.yaml`) são as primeiras a revisar: elas destravam o eval smoke.
 - **Custo antes de gastar:** toda execução com modelo diz quantas chamadas fará antes de começar. Com `--limit 10` são cerca de 160 (10 perguntas × 4 configurações × 4 chamadas), acima do teto padrão de 60: o comando recusa com `budget_exceeded` e mostra a estimativa. Para aceitar, repita com `--max-calls 160`; para gastar só a cota do dia, use `--stop-at-budget` e continue depois com `--continue`.
 - Uma pergunta avulsa: `uv run ragbench index --chunk-size 1000 --overlap 0` e depois `uv run ragbench ask "posso desistir de uma compra feita pela internet?"`.
-- API e playground: defina `RAGBENCH_API_TOKEN` no `.env` (sem ele, a API recusa perguntas com `access_denied`), rode `uv run uvicorn ragbench.api:app` e abra http://127.0.0.1:8000. A mesma API roda no Railway (ADR 0012), fechada pelo token.
+- API e playground: defina `RAGBENCH_API_TOKEN` no `.env` (sem ele, a API recusa perguntas com `access_denied`), rode `uv run uvicorn ragbench.api:app` e abra http://127.0.0.1:8000 (a mesma API do caminho A, fora do contêiner). Com o caminho A no ar, pare-o antes: os dois usam a porta 8000.
 - Validação do juiz: `uv run ragbench run experiments/grid.yaml --split dev`, `uv run ragbench judge sample runs/<id> --n 40`, rotule a coluna `human` de `data/human_labels/pending.csv` e rode `uv run ragbench judge agreement`.
 - Codespaces: o `.devcontainer/` instala tudo; cadastre `LLM_API_KEY` e `RAGBENCH_API_TOKEN` como secrets do Codespaces e mantenha a porta 8000 privada.
 
@@ -270,8 +305,7 @@ Outro provedor remoto compatível com OpenAI (como a OpenAI) funciona trocando `
 | `ragbench ask "pergunta" [--top-k 5]` | Responde uma pergunta e mostra os trechos usados, com offsets e score |
 | `ragbench golden validate` / `golden stats` | Localiza as evidências; contagens por categoria, split e revisão |
 | `ragbench run <grade> [--stage retrieval] [--split] [--limit] [--max-calls] [--stop-at-budget] [--resume ID \| --continue]` | Executa a grade; retomável |
-| `ragbench report runs/<id> [--for-pages]` | Gera o site; `--for-pages` recusa execução que não pode ser publicada |
-| `ragbench eval-job [grade]` | A avaliação agendada (Railway): desligada sem `RAGBENCH_EVAL_MAX_CALLS`; retoma a grade até o orçamento da execução e publica só com `RAGBENCH_PUBLISH=on` e execução publicável |
+| `ragbench report runs/<id> [--for-pages]` | Gera o site em `site/`; `--for-pages` recusa execução cujos números não podem ir para o README |
 | `ragbench compare runs/<pr> --base runs/<main>` | Para o PR de promoção: diferença pareada só entre execuções comparáveis |
 | `ragbench judge sample` / `judge agreement` | Amostra cega para rótulo humano; concordância e κ de Cohen |
 
@@ -279,18 +313,17 @@ Códigos de saída do `run`: 0 completa, 3 parou no orçamento (`budget_reached`
 
 ## API e playground
 
-`uv run uvicorn ragbench.api:app` sobe uma API FastAPI em 127.0.0.1:8000.
+`uv run uvicorn ragbench.api:app` (caminho B) ou `docker compose --profile app up` (caminho A) sobe uma API FastAPI em 127.0.0.1:8000.
 
 | Rota | O que faz |
 |---|---|
 | `POST /ask` | `{question, chunk_size, overlap, top_k, evaluate}` → resposta, citações, modelo, trechos com offsets e, com `evaluate`, abstenção e fidelidade julgadas na hora |
 | `GET /runs`, `GET /runs/{id}` | Execuções, com manifesto e resumo |
 | `GET /`, `POST /` | Playground em formulário: pergunta, configuração da grade, resposta, trechos e notas do juiz |
-| `/site/` | O relatório publicado pelo job de avaliação (lido do Postgres, CSP sem script) |
 | `GET /upload`, `POST /upload` | Medir um documento seu: envie um `.md`, `.txt` ou `.html` (até 50 KB) com até 5 perguntas e as evidências copiadas do texto; recuperação em todas as configurações, sem custo, e geração com juiz na configuração escolhida. Nada é guardado nem entra no relatório (ADR 0014) |
 | `GET /static/{nome}` | As fontes e o script de tema das páginas, empacotados no app; só nomes exatos `.woff2` e `.js` (ADR 0015) |
 
-As rotas que chamam modelo exigem `RAGBENCH_API_TOKEN` (`Authorization: Bearer`, ou o campo do formulário) e recusam com 401 **antes** de qualquer chamada; requisições de outro site são recusadas com 403, para que uma página aberta no navegador não gaste a chave. A saída do modelo é renderizada como texto escapado, nunca como HTML. A mesma imagem (`Dockerfile`) roda no Railway, só em produção (ADR 0012, ADR 0013).
+As rotas que chamam modelo exigem `RAGBENCH_API_TOKEN` (`Authorization: Bearer`, ou o campo do formulário) e recusam com 401 **antes** de qualquer chamada; requisições de outro site são recusadas com 403, para que uma página aberta no navegador não gaste a chave. A saída do modelo é renderizada como texto escapado, nunca como HTML. No caminho A a API roda num contêiner, mas a porta é publicada só em 127.0.0.1: ninguém na sua rede a alcança (ADR 0016).
 
 ## Arquivos de uma execução
 
@@ -318,7 +351,7 @@ Detalhes em [`docs/SPEC.md`](docs/SPEC.md), nas decisões de [`docs/adr/`](docs/
 
 O projeto foi desenvolvido com um fluxo explícito, descrito em [`AGENTS.md`](AGENTS.md): plano antes do código, cenários BDD (Dado / Quando / Então) antes dos testes, TDD (Red → Green → Refactor), branch a partir de `development` e promoção para `main` só por PR.
 
-**Níveis de mudança e gates.** Cada mudança é classificada pelo que pode afetar, e `uv run gate --tier <T>` roda exatamente os gates daquele nível, localmente e no build da imagem:
+**Níveis de mudança e gates.** Cada mudança é classificada pelo que pode afetar, e `uv run gate --tier <T>` roda exatamente os gates daquele nível, antes de cada merge:
 
 | Nível | Mudança | Gates |
 |---|---|---|
@@ -337,18 +370,14 @@ O projeto foi desenvolvido com um fluxo explícito, descrito em [`AGENTS.md`](AG
 - `psycopg` só em `store/pgvector.py`; SDK da OpenAI só em `llm.py` e `embeddings.py`;
 - `|safe` e `Markup` só nos lugares permitidos (hoje, nenhum).
 
-**CI/CD no Railway** (ADR 0013; o GitHub Actions saiu porque a conta ficou bloqueada por cobrança):
-
-- **o build é o CI:** o estágio `check` do `Dockerfile` roda o gate T2; um commit vermelho falha o build e o deploy no ar continua;
-- **operação manual**, para gastar pouco do Railway: `api` e `eval` não estão ligados ao repositório e só mudam com `railway up`; a API dorme quando ociosa e acorda na próxima requisição; a integração e o eval smoke rodam localmente (gate T3), e o `ragbench compare` vai à mão para o PR de promoção;
-- **`eval`** roda `ragbench eval-job` com um volume para `runs/` e caches: desligado até o dono definir um orçamento, que vale por execução (cada deploy, mudança de variável ou disparo do cron gasta até ele), retoma a grade a cada execução, disparada à mão (`railway service redeploy --service eval`) e publica no Postgres, para a API servir em `/site/`, só com `RAGBENCH_PUBLISH=on` e uma execução publicável.
+**Sem CI na nuvem** (ADR 0016): o GitHub Actions saiu porque a conta ficou bloqueada por cobrança, e o Railway saiu para não expor a API nem dados na internet. Os gates rodam localmente antes de cada merge, a integração e o eval smoke também (gate T3), e o `ragbench compare` vai à mão para o PR de promoção.
 
 ## Segurança
 
 - **Segredos só por variável de ambiente**, validados no boot; a chave nunca aparece em log, manifesto ou traceback.
 - **Guard do banco:** toda conexão passa por `ragbench.store.guard`, que só aceita `localhost` e o host `postgres`, a menos que `RAGBENCH_ALLOW_DB_HOST` **nomeie** o host; a ferramenta só cria, lê ou apaga tabelas `rb_*`.
 - **Corpus e saída do modelo são texto não confiável:** o prompt delimita os trechos, o Jinja2 escapa tudo e o playground mostra a resposta como texto. As páginas da API só carregam fontes e script do próprio site (`font-src 'self'; script-src 'self'`), nada de terceiros (ADR 0015).
-- **Só corpus público é publicado:** `SOURCES.md` declara `public: true|false`, e o job de avaliação e `report --for-pages` recusam o resto.
+- **Só corpus público é publicado:** `SOURCES.md` declara `public: true|false`, e `report --for-pages` recusa o resto.
 - Achados em aberto ficam em [`docs/security-backlog.md`](docs/security-backlog.md).
 
 ## Estrutura do repositório
@@ -376,8 +405,8 @@ rag-bench/
 │   └── config.py, errors.py, factory.py, runfiles.py
 ├── tests/                 # unit, integration, eval, quality (guards)
 ├── docs/                  # SPEC, ADRs, documentos do sistema
-├── docker-compose.yml     # Postgres 17 + pgvector local
-├── Dockerfile             # gate T2 no build; a API e o job de avaliação (Railway)
+├── docker-compose.yml     # Postgres 17 + pgvector; com --profile app, também a API
+├── Dockerfile             # a imagem da API para o Docker Compose
 └── .devcontainer/         # Codespaces
 ```
 
@@ -398,18 +427,20 @@ A especificação completa está em [`docs/SPEC.md`](docs/SPEC.md); cada área t
 | [0009](docs/adr/0009-statistics-quality-score-and-report.md) | Estatística, nota de qualidade e relatório |
 | [0010](docs/adr/0010-judge-validation.md) | Validação do juiz contra rótulos humanos |
 | [0011](docs/adr/0011-evaluation-workflows-and-publishing.md) | Workflows de avaliação e publicação (substituído pelo 0013) |
-| [0012](docs/adr/0012-hosted-api-on-railway.md) | API hospedada no Railway |
-| [0013](docs/adr/0013-ci-and-evaluation-on-railway.md) | CI, avaliação agendada e relatório no Railway |
+| [0012](docs/adr/0012-hosted-api-on-railway.md) | API hospedada no Railway (substituído pelo 0016) |
+| [0013](docs/adr/0013-ci-and-evaluation-on-railway.md) | CI, avaliação agendada e relatório no Railway (substituído pelo 0016) |
 | [0014](docs/adr/0014-measuring-an-uploaded-document.md) | Medir um documento enviado pelo usuário |
 | [0015](docs/adr/0015-self-hosted-fonts-and-theme-script.md) | Fontes e script de tema servidos pela própria API |
+| [0016](docs/adr/0016-local-only.md) | Só local: sem nuvem, Docker Compose para quem testa |
 
 ## Limitações
 
 - **Golden set pequeno:** cerca de 70 perguntas, 21 no `dev`. Intervalos largos são esperados; diferenças de 2 a 3 pontos costumam ser ruído.
 - **Juiz LLM:** é um modelo avaliando outro. Sua concordância com humanos é medida (Fase 8), mas os rótulos de fidelidade cobrem só as afirmações que o juiz extraiu.
 - **Um corpus, um idioma, um chunker:** CDC em português, cortes por tamanho fixo. Chunker estrutural, busca híbrida, reranker e reescrita de consulta ficam para a v2.
-- **Plano gratuito:** a grade completa pode levar vários dias de cota; o job de avaliação no Railway ainda não rodou com modelo.
-- **Sem checagem em PR nem deploy automático:** o Railway não comenta nem barra PRs, e o deploy é manual; o gate local e o do build são a checagem.
+- **Plano gratuito:** a grade completa pode levar vários dias de cota e ainda não rodou com modelo.
+- **Sem CI:** nada comenta nem barra PRs automaticamente; os gates locais são a checagem.
+- **Sem demonstração online:** para ver funcionando, rode na sua máquina (caminho A leva um comando).
 
 ## Próximos passos
 
@@ -425,9 +456,9 @@ rag-bench is a portfolio project: a measuring stick for retrieval-augmented gene
 - **Retrieval** is scored deterministically (Evidence Recall@k, Hit@k, MRR) by character-offset overlap with human-located evidence; no model involved.
 - **Answers** are scored by LLM judges (faithfulness, key-point coverage, abstention) that answer Pydantic-validated JSON, use a model other than the generator, and are themselves checked against blind human labels (agreement and Cohen's kappa).
 - **Configurations** (chunk size, overlap, top-k) run in a two-stage grid: retrieval for all, generation and judging for a shortlist chosen on `dev` and measured on `test`. Every mean carries a 95% bootstrap interval; a difference whose paired interval includes zero is reported as a tie.
-- **Engineering:** one OpenAI-compatible client (content-addressed cache, bounded retries, budget, circuit breaker, error codes), pgvector with HNSW, a resumable runner with immutable run files, a static no-JavaScript report, a token-gated FastAPI playground, tiered quality gates, static guards on module boundaries and HTML sinks, a T2 gate inside the image build on Railway, a scheduled resumable evaluation job, and a gate that refuses a measurement change without a `METRICS_VERSION` bump.
+- **Engineering:** one OpenAI-compatible client (content-addressed cache, bounded retries, budget, circuit breaker, error codes), pgvector with HNSW, a resumable runner with immutable run files, a static no-JavaScript report, a token-gated FastAPI playground, tiered quality gates, static guards on module boundaries and HTML sinks, a one-command Docker Compose stack bound to localhost, and a gate that refuses a measurement change without a `METRICS_VERSION` bump.
 
-No results are published yet: the golden set awaits human review. Run it with `uv sync`, `docker compose up -d` and `uv run ragbench run experiments/grid.yaml`; see "Início rápido" above. A technical demo, not legal advice. Code under the MIT licence; the corpus keeps its own terms (`data/corpus/SOURCES.md`).
+No results are published yet: the golden set awaits human review. Everything runs locally: `docker compose --profile app up --build` opens the playground at http://localhost:8000, and `uv sync`, `docker compose up -d` and `uv run ragbench run experiments/grid.yaml` run the benchmark; see "Início rápido" above. A technical demo, not legal advice. Code under the MIT licence; the corpus keeps its own terms (`data/corpus/SOURCES.md`).
 
 ## Desenvolvimento
 
@@ -463,9 +494,11 @@ O código é distribuído sob a [licença MIT](LICENSE). O corpus de exemplo nã
 - Página `/upload` para medir um documento do usuário (ADR 0014): até 50 KB e 5 perguntas com evidência; Recall@k, Hit@k e MRR com IC 95% em todas as configurações da grade, sem chamar modelo, e geração com juiz (fidelidade, abstenção, qualidade) na configuração escolhida, dentro do limite de chamadas. Sem estado: nada vai para `runs/`, para o banco ou para o relatório.
 - Modelos só remotos: sem suporte a LLM local; `LLM_BASE_URL` e `LLM_API_KEY` são obrigatórias para chamar um modelo, e a API sem a chave mostra as páginas e recusa perguntas com `config_missing`.
 - Visual do playground e de `/upload` refeito a partir do design no canvas: paleta clara e escura, fontes do design (Montserrat, IBM Plex, Lora) empacotadas e servidas pela própria API em `/static/`, e chave de tema com ícones Tabler que lembra a escolha no navegador (ADR 0015).
+- Só local (ADR 0016): o projeto saiu do Railway e roda na máquina de quem testa. `docker compose --profile app up --build` sobe o Postgres e a API em http://localhost:8000; saem `ragbench eval-job`, o relatório servido em `/site/` e o gate no build da imagem. README com os dois caminhos (Docker Compose e uv) e o token de acesso explicado.
 
 ## Measurement changelog
 
+- METRICS_VERSION 11 (só local, ADR 0016): nenhum número muda. Saem de `Settings` `RAGBENCH_EVAL_MAX_CALLS` e `RAGBENCH_PUBLISH`, e de `store/` a tabela do relatório publicado; a versão sobe porque `config.py` e `store/` são caminhos de medição.
 - METRICS_VERSION 10 (página de upload): nenhum número muda. `runner.adhoc` deixa de quebrar quando uma geração volta truncada (a linha de erro só tem as métricas da pergunta) e limita pergunta e evidência a 1000 e 2000 caracteres.
 - METRICS_VERSION 9 (página de upload, ADR 0014): nenhum número muda. `Settings` ganha os limites do upload, `ingest` ganha `document_from_text` (o mesmo caminho de `load_document`), `runner` ganha `adhoc`, e `evaluate_unit` só julga cobertura quando a pergunta tem pontos-chave, o que toda pergunta respondível do golden set tem.
 - METRICS_VERSION 8 (CI no Railway): nenhum número muda. `Settings` ganha `RAGBENCH_EVAL_MAX_CALLS` e `RAGBENCH_PUBLISH`, e `store/` ganha a tabela do relatório publicado (ADR 0013); a versão sobe porque `config.py` e `store/` são caminhos de medição.

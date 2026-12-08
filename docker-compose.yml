@@ -16,5 +16,24 @@ services:
       timeout: 3s
       retries: 30
 
+  # The API and the playground (ADR 0016), only with `--profile app`: plain
+  # `docker compose up -d` still starts the database alone, for development and tests.
+  api:
+    profiles: ["app"]
+    build: .
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgresql://ragbench:ragbench@postgres:5432/ragbench
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - state:/app/state
+    depends_on:
+      postgres:
+        condition: service_healthy
+
 volumes:
   pgdata:
+  state:

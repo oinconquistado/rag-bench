@@ -1,6 +1,6 @@
-"""What may be published (the report the API serves, ADR 0013) or pasted in a PR: decided
-from run files only, fail closed. Numbers people see come from a complete, full-grid run on
-the whole `test` split of a public corpus, at the current METRICS_VERSION."""
+"""What may be published (the README's numbers, a report shared from GitHub) or pasted in a
+PR: decided from run files only, fail closed. Numbers people see come from a complete,
+full-grid run on the whole `test` split of a public corpus, at the current METRICS_VERSION."""
 
 from pathlib import Path
 

@@ -1,6 +1,6 @@
 # ADR 0012 — The API hosted on Railway, closed by a token
 
-- Status: accepted (deployed with no `LLM_API_KEY` and no token: model routes refuse; no real `/ask` yet)
+- Status: superseded by ADR 0016 (the project runs locally only; the Railway project was deleted). Was: accepted (deployed with no `LLM_API_KEY` and no token: model routes refuse; no real `/ask` yet)
 - Date: 2026-12-07
 - Amends ADR 0002 decision 5 ("no hosted API")
 

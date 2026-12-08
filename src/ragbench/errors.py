@@ -30,7 +30,6 @@ ErrorCode = Literal[
     "run_mismatch",
     "run_not_found",
     "sample_test_split",
-    "site_not_found",
     "static_not_found",
     "upload_invalid",
     "upload_too_large",

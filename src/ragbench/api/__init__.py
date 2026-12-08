@@ -17,7 +17,6 @@ from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoin
 from starlette.responses import Response
 
 from ragbench.api.deps import STATUS, Services, ServicesDep, authorize, get_services, templates
-from ragbench.api.site import router as site_router
 from ragbench.api.static import router as static_router
 from ragbench.api.upload import router as upload_router
 from ragbench.config import IndexConfig
@@ -38,7 +37,6 @@ def get_runs_dir() -> Path:
 
 
 app = FastAPI(title="rag-bench", version="0.1.0")
-app.include_router(site_router)
 app.include_router(static_router)
 app.include_router(upload_router)
 

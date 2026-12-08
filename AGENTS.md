@@ -57,7 +57,7 @@ Read the document of what you touch before the code. The specification is `docs/
 | The grid, the runner, resume, manifests, run files | `docs/system/experiments-and-runs.md` |
 | The HTML report, its charts, `summary.md` | `docs/system/reporting.md` |
 | The FastAPI app and the playground | `docs/system/api-and-playground.md` |
-| Railway services, the build gate, the eval job, publishing, the gate script | `docs/system/operations.md` |
+| Running locally (Docker Compose), the gate script | `docs/system/operations.md` |
 
 ## Task Planning
 
@@ -103,7 +103,7 @@ The highest tier a change touches picks its gates (never lowered by size): `uv r
 | T1 | Visual: report or playground templates, CSS, chart styling, copy; no number changes | One line in chat; no new test | the guards, ruff, mypy, the report's template tests |
 | T2 | Behaviour that cannot move a score: CLI, API, runner plumbing, caches, storage, resume | Full cycle | the affected unit tests (`pytest-testmon`) and the T1 gates |
 | T3 | Measurement: anything that can move a number — chunkers, retrieval, prompts, judges, metrics, thresholds, the quality score, stats, the golden set schema, default models | Full cycle + `measurement_impact` + ADR | the whole unit suite, the integration suite, the eval smoke, a `METRICS_VERSION` bump and a line in the measurement changelog |
-| T4 | Deploy config (`Dockerfile`, Railway services), secrets and permissions, dependencies, the database schema, the corpus and its licence | Full cycle | the T3 gates that apply, `pip-audit` |
+| T4 | Deploy config (`Dockerfile`, `docker-compose.yml`), secrets and permissions, dependencies, the database schema, the corpus and its licence | Full cycle | the T3 gates that apply, `pip-audit` |
 
 ## Workflow
 
@@ -132,11 +132,10 @@ Promotion to `main` is a separate, deliberate step.
 | Branch | Publishes | Purpose |
 |---|---|---|
 | `development` | — | Daily work; feature branches merge here |
-| `main` | what is deployed to Railway (by hand), the published report, the README's numbers | **What recruiters and users see** |
+| `main` | what testers clone and run locally, the README's numbers | **What recruiters and users see** |
 
 - Always by merge, always in order. Never merge a feature branch into `main`; never rebase or force-push `development` or `main`.
 - **To `main`:** a PR the user asks for; the eval smoke runs locally and its `ragbench compare` against `main` is pasted there; the whole unit and integration suites green on the commit; the README's numbers come from a full run of the same `METRICS_VERSION`.
-- **Publishing the report** runs from `main`'s eval service only, on a full run, once the user sets `RAGBENCH_PUBLISH=on`.
 - **Hotfix:** branch from `main`, fix, merge to `main` (with approval), then back-merge into `development` immediately.
 
 ## Measurement Integrity
@@ -164,7 +163,7 @@ The product is a number people trust. These rules protect it; each one is pinned
 ## Security and Privacy
 
 - **Secrets via env only**, validated at boot by `Settings`; `.env*` is git-ignored, `.env.example` holds names and no values. A provider key is never logged, printed or written in a manifest.
-- **Railway is least-privilege:** keys, the API token, the eval budget and publishing are service variables the user sets, never an agent, never printed; the database is on the private network only; the eval service runs as root only to hand its volume to `app`.
+- **Local only (ADR 0016):** no hosted copy; the compose file publishes the API and the database on `127.0.0.1` only, and each tester brings their own key and token.
 - **Corpus and model output are untrusted text.** A document may carry a prompt injection; the generator's prompt delimits it, and the report treats every corpus, question and model string as data.
 - **HTML sinks are allowlisted.** Jinja2 autoescape is on everywhere; `|safe` and `Markup` appear only in the places listed by `tests/quality/test_html_sinks.py`. The playground renders model output as text, never as HTML or Markdown-to-HTML without sanitising.
 - **Only public corpora are published.** A corpus declares `public: true|false` in `SOURCES.md`; runs of a private corpus contain its text and never reach the published report or a PR.
@@ -239,10 +238,10 @@ report    →  (run files only)
 | Models | Remote only, one OpenAI-compatible client: Gemini API (default, ADR 0005) or OpenAI by `base_url`; no local LLM |
 | Report | Jinja2 (autoescape), static HTML, inline SVG charts (no JavaScript) |
 | Quality | ruff, mypy (strict), pytest, pytest-testmon, pytest-cov, hypothesis, pip-audit |
-| Infra | Docker Compose (local pgvector); Railway, production only: the API, the eval job and Postgres, deployed by hand (`railway up`), the API asleep when idle, the T2 gate in the image build (ADR 0012, 0013) |
+| Infra | Docker Compose, local only (ADR 0016): `docker compose up -d` the database, `--profile app` also the API on 127.0.0.1:8000; no cloud, no CI |
 
 - Commands run through `uv run`; no global installs, no `pip install` outside `uv`.
-- The gate script (`uv run gate --tier <T>`) is the one way to run a tier's gates, locally and in the image build.
+- The gate script (`uv run gate --tier <T>`) is the one way to run a tier's gates.
 
 ## Common Mistakes
 
@@ -278,5 +277,5 @@ report    →  (run files only)
 - [ ] `development` → `main` by a PR the user asked for, no direct push?
 - [ ] Eval smoke run locally and its compare pasted on the PR; unit and integration suites green on the commit?
 - [ ] README numbers from a full run of the current `METRICS_VERSION`, on the `test` split?
-- [ ] Publishing (`RAGBENCH_PUBLISH`) set by the user; the corpus is `public: true`?
+- [ ] The README's numbers come from a run of a `public: true` corpus (`report --for-pages` passes)?
 - [ ] Hotfix back-merge planned?
