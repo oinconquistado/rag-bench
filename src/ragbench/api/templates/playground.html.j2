@@ -5,27 +5,34 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; form-action 'self'">
 <title>rag-bench · playground</title>
+{% include "_style.html.j2" %}
 <style>
-  :root { color-scheme: light dark; }
-  body { margin: 0 auto; max-width: 860px; padding: 24px; font: 15px/1.5 system-ui, sans-serif; }
-  textarea { width: 100%; min-height: 4em; font: inherit; }
-  .answer { white-space: pre-wrap; padding: 12px; border-radius: 8px; background: rgba(127,127,127,.12); }
-  .passage { white-space: pre-wrap; font-size: .85rem; border-left: 3px solid #8c8c8c; padding-left: 8px; margin: 8px 0; }
-  .note { color: #8c8c8c; font-size: .9rem; } .error { color: #b54708; font-weight: 600; }
+  .intro { margin: 24px 0 0; max-width: 760px; }
+  form { margin-top: 32px; }
+  textarea[name=question] { height: 136px; padding: 12px; font-size: 15px; }
+  .config { width: 150px; }
+  form .actions { margin-top: 20px; }
 </style>
 </head>
 <body>
-<h1>rag-bench · playground</h1>
-<p class="note"><a href="/upload">Medir um documento seu →</a></p>
-<p class="note">Faça uma pergunta sobre o Código de Defesa do Consumidor, escolha a configuração (tamanho do trecho, sobreposição, top-k) e veja a resposta, os trechos recuperados e as notas do juiz. Cada pergunta nova chama o modelo. Demonstração técnica; não é aconselhamento jurídico.</p>
+<main class="page">
+<div class="head">
+  <h1>rag-bench · playground</h1>
+  {% include "_theme_toggle.html.j2" %}
+</div>
+<p class="nav"><a href="/upload">Medir um documento seu <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l14 0"/><path d="M13 18l6 -6"/><path d="M13 6l6 6"/></svg></a></p>
+<div class="prose intro"><p>Faça uma pergunta sobre o Código de Defesa do Consumidor, escolha a configuração (tamanho do trecho, sobreposição, top-k) e veja a resposta, os trechos recuperados e as notas do juiz. Cada pergunta nova chama o modelo. Demonstração técnica; não é aconselhamento jurídico.</p></div>
 <form method="post" action="/">
-  <p><textarea name="question" maxlength="1000" required>{{ question }}</textarea></p>
-  <p><label>Configuração
-    <select name="config">
-      {% for c in choices %}<option value="{{ c }}"{{ ' selected' if c == chosen }}>{{ c }}</option>{% endfor %}
-    </select></label>
-    <label>Token de acesso <input type="password" name="token" autocomplete="current-password" required></label>
-    <button type="submit">Perguntar</button></p>
+  <textarea name="question" maxlength="1000" required aria-label="Pergunta" placeholder="Escreva sua pergunta sobre o CDC">{{ question }}</textarea>
+  <div class="actions">
+    <label class="field config"><span class="label">Configuração</span>
+      <select name="config">
+        {% for c in choices %}<option value="{{ c }}"{{ ' selected' if c == chosen }}>{{ c }}</option>{% endfor %}
+      </select></label>
+    <label class="field grow"><span class="label">Token de acesso</span>
+      <input type="password" name="token" autocomplete="current-password" required></label>
+    <button type="submit"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14l11 -11"/><path d="M21 3l-6.5 18a.55 .55 0 0 1 -1 0l-3.5 -7l-7 -3.5a.55 .55 0 0 1 0 -1l18 -6.5"/></svg>Perguntar</button>
+  </div>
 </form>
 {% if error %}<p class="error">Erro: {{ error }}</p>{% endif %}
 {% if result %}
@@ -37,9 +44,9 @@
 {% endif %}
 <h2>Trechos recuperados</h2>
 {% for p in result.passages %}
-<div class="passage"><span class="note">[{{ p.n }}] {{ p.doc }} {{ p.start }}–{{ p.end }} · {{ "%.3f"|format(p.score) }}</span>
-{{ p.text }}</div>
+<div class="passage"><span class="meta">[{{ p.n }}] {{ p.doc }} {{ p.start }}–{{ p.end }} · {{ "%.3f"|format(p.score) }}</span>{{ p.text }}</div>
 {% endfor %}
 {% endif %}
+</main>
 </body>
 </html>
