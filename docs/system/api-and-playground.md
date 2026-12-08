@@ -16,6 +16,8 @@ Decision records: `docs/adr/0002-free-tier-infrastructure.md` (decision 5: a sta
 - **Models and configurations come from `experiments/grid.yaml`** (as in a run), not from `GEN_MODEL`/`JUDGE_MODEL`, which `ragbench ask` uses. The form playground always judges: about three calls per new question.
 - Failures are codes, never a provider's text: `{"error": code}` with 400 (`config_missing`), 401 (`access_denied`), 404 (`run_not_found`, `site_not_found`), 403 (`cross_site_refused`), 409 (`index_missing`, `index_stale`), 502 (`llm_*`), 503 (`db_unreachable`, `db_target_refused`); invalid input is FastAPI's 422.
 
+- **Look:** both pages share `templates/_style.html.j2` (palette, type, form controls) and `_theme_toggle.html.j2`, a light/dark switch in CSS alone (`:has()`, no JavaScript under the CSP); it starts from the system's `prefers-color-scheme` and is not remembered across requests. Fonts are named stacks (Montserrat, IBM Plex Sans/Mono, Lora) used only when installed locally: the CSP loads nothing from outside.
+
 ## The upload page (`api/upload.py`, `runner/adhoc.py`)
 
 ADR 0014. `GET /upload` shows the form (open); `POST /upload` measures (multipart, `RAGBENCH_API_TOKEN` in the form's `token`, cross-site refused). One stateless request: a document (`.md`, `.txt`, `.html`, UTF-8, at most `RAGBENCH_UPLOAD_MAX_BYTES`, default 50 000), up to `RAGBENCH_UPLOAD_MAX_QUESTIONS` (default 5) questions as fields `q1..qN` with their evidence quotes `e1..eN` (empty: the document cannot answer), and `generate` (empty, or one of the grid's config ids).
