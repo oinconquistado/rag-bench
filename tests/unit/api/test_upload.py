@@ -68,9 +68,16 @@ def test_generating_on_a_chosen_configuration(client: TestClient, backend: FakeL
     assert 0 < len(backend.requests) <= 3 * 2
 
 
-def test_without_the_token_nothing_is_measured(client: TestClient, backend: FakeLLM) -> None:
-    refused = client.post("/upload", data={**FORM, "token": "errado"},
-                          files=upload(CORPUS.encode()))  # fmt: skip
+def test_measuring_retrieval_needs_no_token(client: TestClient, backend: FakeLLM) -> None:
+    page = client.post("/upload", data={**FORM, "token": ""}, files=upload(CORPUS.encode()))
+    assert page.status_code == 200, page.text
+    assert "Recall@k" in page.text
+    assert backend.requests == []
+
+
+def test_generating_without_the_token_is_refused(client: TestClient, backend: FakeLLM) -> None:
+    form = {**FORM, "generate": "fixed-400-0-k2", "token": "errado"}
+    refused = client.post("/upload", data=form, files=upload(CORPUS.encode()))
     assert refused.status_code == 401
     assert refused.json() == {"error": "access_denied"}
     assert backend.requests == []
