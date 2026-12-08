@@ -19,3 +19,4 @@ def test_a_publish_replaces_the_whole_site_or_nothing() -> None:
     with pytest.raises(psycopg.errors.NotNullViolation):
         site.replace({"index.html": b"<h1>v3</h1>", "quality.svg": None})  # type: ignore[dict-item]
     assert site.get("index.html") == b"<h1>v2</h1>"
+    site.replace({})  # leave no fake report behind in the local database
