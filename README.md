@@ -8,6 +8,7 @@
 ![FastAPI](https://img.shields.io/badge/API-FastAPI-009688?logo=fastapi&logoColor=white)
 ![mypy strict](https://img.shields.io/badge/mypy-strict-2A6DB2)
 ![ruff](https://img.shields.io/badge/lint-ruff-D7FF64)
+[![MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-green)](LICENSE)
 
 > **Aviso:** demonstração técnica. O corpus de exemplo (Código de Defesa do Consumidor) é usado só para avaliar recuperação e respostas; nada aqui é orientação jurídica.
 
@@ -41,6 +42,7 @@ O README é propositalmente técnico: é a vitrine do projeto. Se você só quer
 - [Próximos passos](#próximos-passos)
 - [In English](#in-english)
 - [Desenvolvimento](#desenvolvimento)
+- [Licença](#licença)
 - [Changelog](#changelog), [Measurement changelog](#measurement-changelog) e [Lessons learned](#lessons-learned)
 
 ## O problema
@@ -418,7 +420,7 @@ rag-bench is a portfolio project: a measuring stick for retrieval-augmented gene
 - **Configurations** (chunk size, overlap, top-k) run in a two-stage grid: retrieval for all, generation and judging for a shortlist chosen on `dev` and measured on `test`. Every mean carries a 95% bootstrap interval; a difference whose paired interval includes zero is reported as a tie.
 - **Engineering:** one OpenAI-compatible client (content-addressed cache, bounded retries, budget, circuit breaker, error codes), pgvector with HNSW, a resumable runner with immutable run files, a static no-JavaScript report, a token-gated FastAPI playground, tiered quality gates, static guards on module boundaries, HTML sinks and workflows, and a gate that refuses a measurement change without a `METRICS_VERSION` bump.
 
-No results are published yet: the golden set awaits human review. Run it with `uv sync`, `docker compose up -d` and `uv run ragbench run experiments/grid.yaml`; see "Início rápido" above. A technical demo, not legal advice.
+No results are published yet: the golden set awaits human review. Run it with `uv sync`, `docker compose up -d` and `uv run ragbench run experiments/grid.yaml`; see "Início rápido" above. A technical demo, not legal advice. Code under the MIT licence; the corpus keeps its own terms (`data/corpus/SOURCES.md`).
 
 ## Desenvolvimento
 
@@ -427,6 +429,10 @@ uv run gate --tier T2     # guards, ruff, mypy, testes unitários afetados (veja
 uv run pytest             # unitários (sem rede)
 uv run pytest -m integration   # pgvector + e5 (docker compose up -d antes)
 ```
+
+## Licença
+
+O código é distribuído sob a [licença MIT](LICENSE). O corpus de exemplo não é coberto por ela: segue os termos registrados em [`data/corpus/SOURCES.md`](data/corpus/SOURCES.md) (texto de lei, sem proteção de direito autoral pela Lei 9.610/98, art. 8º, IV).
 
 ## Changelog
 
@@ -444,6 +450,7 @@ uv run pytest -m integration   # pgvector + e5 (docker compose up -d antes)
 - Fase 11: README completo (problema, como funciona, como rodar, regras da medição, limitações, próximos passos, resumo em inglês); resultados marcados como pendentes até a revisão do golden set e a primeira grade completa.
 - API hospedada no Railway (só produção), fechada por `RAGBENCH_API_TOKEN`; `ragbench index-grid` constrói os índices da grade; `Dockerfile` da API.
 - README de vitrine do portfólio: destaques técnicos, arquitetura com diagramas, passo a passo da medição, referência da CLI e da API, arquivos de uma execução, engenharia e qualidade, segurança e índice dos ADRs.
+- Licença MIT para o código (`LICENSE`); o corpus mantém os próprios termos.
 
 ## Measurement changelog
 
