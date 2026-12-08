@@ -18,7 +18,7 @@
 7. **Measurement integrity first:** a number is never tuned, edited or compared outside the rules of *Measurement Integrity*. When convenience and a correct number conflict, the correct number wins.
 8. **The golden set is human territory:** an agent may draft questions, never mark them `reviewed: true`, and never edit a reviewed one unasked.
 9. **Promotion is ordered and one-way:** `development` → `main`. Never skip it, never push to `main` directly.
-10. **Paid or irreversible operations** (an evaluation that calls a paid or rate-limited model beyond the smoke, dropping indexes, rotating secrets, publishing to Pages) run **only after explicit user confirmation** — never as a side effect of another task.
+10. **Paid or irreversible operations** (an evaluation that calls a paid or rate-limited model beyond the smoke, dropping indexes, rotating secrets, publishing the report) run **only after explicit user confirmation** — never as a side effect of another task.
 11. **Documentation, code identifiers and commit messages in English.** User-facing copy (prompts, golden set, report, README) is Brazilian Portuguese.
 12. **Respect module boundaries** at all times.
 13. **No Pull Requests unless explicitly requested.** Default: merge the feature branch into `development`, then delete it. The promotion to `main` is the one PR, opened when the user asks for it.
@@ -57,7 +57,7 @@ Read the document of what you touch before the code. The specification is `docs/
 | The grid, the runner, resume, manifests, run files | `docs/system/experiments-and-runs.md` |
 | The HTML report, its charts, `summary.md` | `docs/system/reporting.md` |
 | The FastAPI app and the playground | `docs/system/api-and-playground.md` |
-| Workflows, GitHub Models, caches in CI, Pages, the gate script | `docs/system/operations.md` |
+| Running locally (Docker Compose), the gate script | `docs/system/operations.md` |
 
 ## Task Planning
 
@@ -103,7 +103,7 @@ The highest tier a change touches picks its gates (never lowered by size): `uv r
 | T1 | Visual: report or playground templates, CSS, chart styling, copy; no number changes | One line in chat; no new test | the guards, ruff, mypy, the report's template tests |
 | T2 | Behaviour that cannot move a score: CLI, API, runner plumbing, caches, storage, resume | Full cycle | the affected unit tests (`pytest-testmon`) and the T1 gates |
 | T3 | Measurement: anything that can move a number — chunkers, retrieval, prompts, judges, metrics, thresholds, the quality score, stats, the golden set schema, default models | Full cycle + `measurement_impact` + ADR | the whole unit suite, the integration suite, the eval smoke, a `METRICS_VERSION` bump and a line in the measurement changelog |
-| T4 | Workflows, secrets and permissions, dependencies, the database schema, the corpus and its licence | Full cycle | the T3 gates that apply, `actionlint`, `pip-audit` |
+| T4 | Deploy config (`Dockerfile`, `docker-compose.yml`), secrets and permissions, dependencies, the database schema, the corpus and its licence | Full cycle | the T3 gates that apply, `pip-audit` |
 
 ## Workflow
 
@@ -132,11 +132,10 @@ Promotion to `main` is a separate, deliberate step.
 | Branch | Publishes | Purpose |
 |---|---|---|
 | `development` | — | Daily work; feature branches merge here |
-| `main` | the Pages report, the README's numbers | **What recruiters and users see** |
+| `main` | what testers clone and run locally, the README's numbers | **What recruiters and users see** |
 
 - Always by merge, always in order. Never merge a feature branch into `main`; never rebase or force-push `development` or `main`.
-- **To `main`:** a PR the user asks for; the eval smoke comments its diff against `main` there; the whole unit and integration suites green on the commit; the README's numbers come from a full run of the same `METRICS_VERSION`.
-- **Publishing to Pages** runs from `main` only, on a full run, after the user's confirmation.
+- **To `main`:** a PR the user asks for; the eval smoke runs locally and its `ragbench compare` against `main` is pasted there; the whole unit and integration suites green on the commit; the README's numbers come from a full run of the same `METRICS_VERSION`.
 - **Hotfix:** branch from `main`, fix, merge to `main` (with approval), then back-merge into `development` immediately.
 
 ## Measurement Integrity
@@ -144,7 +143,7 @@ Promotion to `main` is a separate, deliberate step.
 The product is a number people trust. These rules protect it; each one is pinned by a guard under `tests/quality/`.
 
 - **Comparable means same version.** Every run records `METRICS_VERSION` and a measurement hash (prompts, metric thresholds, judge model, golden set test split). The report **refuses** to compare runs whose hashes differ.
-- **Tune on `dev`, report on `test`.** The golden set carries a `split`; prompts, thresholds and chunkers are tuned on `dev` only. Numbers in the README and on Pages come from `test`. Looking at `test` failures to tweak a prompt is a leak: say so and move the question to `dev`.
+- **Tune on `dev`, report on `test`.** The golden set carries a `split`; prompts, thresholds and chunkers are tuned on `dev` only. Numbers in the README and the published report come from `test`. Looking at `test` failures to tweak a prompt is a leak: say so and move the question to `dev`.
 - **Never edit the ruler to change the result.** No golden set edit, threshold change or prompt change is made *because* a config looks bad; a real error in a reviewed question is fixed by the user and logged in the measurement changelog.
 - **Runs are immutable.** `runs/<id>/` is written once by the runner; reports are generated from its files only. Nothing hand-edits a result, a summary or a chart.
 - **The judge is not the generator.** Config load refuses a judge model equal to the generator model.
@@ -164,10 +163,10 @@ The product is a number people trust. These rules protect it; each one is pinned
 ## Security and Privacy
 
 - **Secrets via env only**, validated at boot by `Settings`; `.env*` is git-ignored, `.env.example` holds names and no values. A provider key is never logged, printed or written in a manifest.
-- **Workflows are least-privilege:** `permissions:` declared per job (`contents: read` by default, `models: read` only where a model is called, `pull-requests: write` only on the eval comment, `pages: write` only on deploy); third-party actions pinned by commit SHA.
+- **Local only (ADR 0016):** no hosted copy; the compose file publishes the API and the database on `127.0.0.1` only, and each tester brings their own key and token.
 - **Corpus and model output are untrusted text.** A document may carry a prompt injection; the generator's prompt delimits it, and the report treats every corpus, question and model string as data.
 - **HTML sinks are allowlisted.** Jinja2 autoescape is on everywhere; `|safe` and `Markup` appear only in the places listed by `tests/quality/test_html_sinks.py`. The playground renders model output as text, never as HTML or Markdown-to-HTML without sanitising.
-- **Only public corpora are published.** A corpus declares `public: true|false` in `SOURCES.md`; runs of a private corpus contain its text and never reach Pages, an artifact or a PR comment.
+- **Only public corpora are published.** A corpus declares `public: true|false` in `SOURCES.md`; runs of a private corpus contain its text and never reach the published report or a PR.
 - **No personal data in the corpus, golden set or fixtures.** The demo corpus is public legislation; a user's private corpus stays out of version control.
 - **Provider errors are tokens, never prose:** a failure becomes a code (`llm_rate_limited`, `llm_timeout`, `judge_invalid_json`, `db_unreachable`); a provider's message may echo input, so it is never stored or rendered.
 - **The README carries the disclaimer:** a technical demonstration, not legal advice.
@@ -193,7 +192,7 @@ The product is a number people trust. These rules protect it; each one is pinned
 - **Scope before running:** by tier. T2 runs the affected tests (`pytest-testmon`); T3 the whole unit suite, the integration suite and the eval smoke. The full evaluation runs only on request.
 - **Markers:** unit (default, no IO), `integration` (pgvector from `docker compose`), `eval` (real models, costs calls). `uv run pytest` runs unit only.
 - **Unit tests never touch the network:** `FakeLLM`, `FakeEmbedder` and `MemoryStore`; a socket guard fails any test that opens a connection.
-- **The eval smoke** is the fixed list of 15 `dev` questions on the default config; it runs in CI on the promotion PR and locally only when its tier asks.
+- **The eval smoke** is the fixed list of 15 `dev` questions on the default config; it runs locally, when its tier asks and before the promotion PR.
 - **Coverage is measured, never guessed** (`pytest-cov`), with unit and integration merged.
 - **Quality gates:** the pre-commit hook stays fast (secrets scan + ruff only). No "known failures" list — fix red, don't tolerate it.
 - **When implementation changes:** update tests in the same commit; drop obsolete ones; a bug fixed without coverage gets a test that would have failed before.
@@ -219,7 +218,8 @@ report    →  (run files only)
 | `generate`, `retrieval` | Answering a question from an index config |
 | `golden` | Loading, validating and locating evidence |
 | `metrics` | `retrieval` (pure), `judge` (through `LLMClient`), `stats` (pure) |
-| `runner` | The grid, resume, the manifest, run files |
+| `runner` | The grid, resume, the manifest; writes run files (`runfiles`: their names and readers); `adhoc` measures an uploaded document, writing nothing |
+| `labels` | Blind judge samples for human labels, and judge-vs-human agreement |
 | `report` | Static site and `summary.md` from run files |
 | `api`, `cli` | Entry points only: parse, call, print |
 
@@ -235,13 +235,13 @@ report    →  (run files only)
 | Language | Python 3.12, `uv` (lockfile versioned) |
 | Interfaces | Typer (CLI), FastAPI + Uvicorn (API), Pydantic v2 + pydantic-settings |
 | Retrieval | sentence-transformers (`intfloat/multilingual-e5-small`), PostgreSQL 17 + pgvector (HNSW, cosine), `psycopg` 3 |
-| Models | One OpenAI-compatible client: GitHub Models, OpenAI or Ollama by `base_url` |
-| Report | Jinja2 (autoescape), static HTML, Chart.js |
-| Quality | ruff, mypy (strict), pytest, pytest-testmon, pytest-cov, hypothesis, actionlint, pip-audit |
-| Infra | Docker Compose (local pgvector); GitHub Actions (`ci`, `eval-smoke`, `eval-full`); GitHub Pages |
+| Models | Remote only, one OpenAI-compatible client: Gemini API (default, ADR 0005) or OpenAI by `base_url`; no local LLM |
+| Report | Jinja2 (autoescape), static HTML, inline SVG charts (no JavaScript) |
+| Quality | ruff, mypy (strict), pytest, pytest-testmon, pytest-cov, hypothesis, pip-audit |
+| Infra | Docker Compose, local only (ADR 0016): `docker compose up -d` the database, `--profile app` also the API on 127.0.0.1:8000; no cloud, no CI |
 
 - Commands run through `uv run`; no global installs, no `pip install` outside `uv`.
-- The gate script (`uv run gate --tier <T>`) is the one way to run a tier's gates, locally and in CI.
+- The gate script (`uv run gate --tier <T>`) is the one way to run a tier's gates.
 
 ## Common Mistakes
 
@@ -275,7 +275,7 @@ report    →  (run files only)
 ### Before promotion
 
 - [ ] `development` → `main` by a PR the user asked for, no direct push?
-- [ ] Eval smoke diff reviewed on the PR; unit and integration suites green on the commit?
+- [ ] Eval smoke run locally and its compare pasted on the PR; unit and integration suites green on the commit?
 - [ ] README numbers from a full run of the current `METRICS_VERSION`, on the `test` split?
-- [ ] Pages publishing confirmed by the user; the corpus is `public: true`?
+- [ ] The README's numbers come from a run of a `public: true` corpus (`report --for-pages` passes)?
 - [ ] Hotfix back-merge planned?

@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>rag-bench · playground</title>
+{% include "_head.html.j2" %}
+<style>
+  .intro { margin: 24px 0 0; max-width: 760px; }
+  form { margin-top: 32px; }
+  textarea[name=question] { height: 136px; padding: 12px; font-size: 15px; }
+  .config { width: 150px; }
+  form .actions { margin-top: 20px; }
+</style>
+</head>
+<body>
+<main class="page">
+<div class="head">
+  <h1>rag-bench · playground</h1>
+  {% include "_theme_toggle.html.j2" %}
+</div>
+<p class="nav"><a href="/upload">Medir um documento seu <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l14 0"/><path d="M13 18l6 -6"/><path d="M13 6l6 6"/></svg></a></p>
+<div class="prose intro"><p>Faça uma pergunta sobre o Código de Defesa do Consumidor, escolha a configuração (tamanho do trecho, sobreposição, top-k) e veja a resposta, os trechos recuperados e as notas do juiz. Cada pergunta nova chama o modelo. Demonstração técnica; não é aconselhamento jurídico.</p></div>
+<form method="post" action="/">
+  <textarea name="question" maxlength="1000" required aria-label="Pergunta" placeholder="Escreva sua pergunta sobre o CDC">{{ question }}</textarea>
+  <div class="actions">
+    <label class="field config"><span class="label">Configuração</span>
+      <select name="config">
+        {% for c in choices %}<option value="{{ c }}"{{ ' selected' if c == chosen }}>{{ c }}</option>{% endfor %}
+      </select></label>
+    <label class="field grow"><span class="label">Token de acesso</span>
+      <input type="password" name="token" autocomplete="current-password" required></label>
+    <button type="submit"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14l11 -11"/><path d="M21 3l-6.5 18a.55 .55 0 0 1 -1 0l-3.5 -7l-7 -3.5a.55 .55 0 0 1 0 -1l18 -6.5"/></svg>Perguntar</button>
+  </div>
+</form>
+{% if error %}<p class="error">Erro: {{ error }}</p>{% endif %}
+{% if result %}
+<h2>Resposta</h2>
+<p class="answer">{{ result.answer }}</p>
+<p class="note">Modelo {{ result.model }}{{ ' · do cache' if result.cached }} · citações: {{ result.citations|join(", ") or "nenhuma" }}</p>
+{% if result.evaluation %}
+<p class="note">Juiz: abstenção {{ "sim" if result.evaluation.abstained else ("não" if result.evaluation.abstained is not none else "—") }} · fidelidade {{ "%.2f"|format(result.evaluation.faithfulness) if result.evaluation.faithfulness is not none else "—" }}{% if result.evaluation.errors %} · erros: {{ result.evaluation.errors.values()|join(", ") }}{% endif %}</p>
+{% endif %}
+<h2>Trechos recuperados</h2>
+{% for p in result.passages %}
+<div class="passage"><span class="meta">[{{ p.n }}] {{ p.doc }} {{ p.start }}–{{ p.end }} · {{ "%.3f"|format(p.score) }}</span>{{ p.text }}</div>
+{% endfor %}
+{% endif %}
+</main>
+</body>
+</html>

@@ -1,0 +1,19 @@
+# The main experiment (SPEC §8, ADR 0002). Stage 1 measures retrieval for every config
+# with no model calls; stage 2 generates and judges the shortlist chosen on `dev`.
+name: cdc-grid-v1
+corpus: data/corpus
+golden: data/golden/cdc.yaml
+split: test
+embedding: { provider: local, model: intfloat/multilingual-e5-small }
+generator: { model: gemini-3.5-flash-lite, temperature: 0 }
+judge: { model: gemini-3.8-flash, temperature: 0 }
+grid:
+  chunker: [fixed]           # v1.1: add "structural"
+  chunk_size: [500, 1000]    # characters
+  overlap: [0, 200]
+  top_k: [3, 5]
+coverage_threshold: 0.5
+shortlist: { size: 4, metric: recall, split: dev }
+limits: { concurrency: 2, max_calls: 60, breaker_failures: 3 }
+pricing: {}                  # free tier; e.g. gemini-3.8-flash: { input_per_mtok: 0.3, output_per_mtok: 2.5 }
+seed: 42

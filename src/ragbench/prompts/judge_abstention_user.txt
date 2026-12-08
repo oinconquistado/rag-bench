@@ -1,0 +1,4 @@
+Resposta a avaliar:
+<resposta>
+$answer
+</resposta>

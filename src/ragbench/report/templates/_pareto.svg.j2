@@ -1,0 +1,25 @@
+{# Quality x cost; front points filled, others hollow gray. Expects `scatter`. #}
+<svg xmlns="http://www.w3.org/2000/svg" class="chart" viewBox="0 0 {{ scatter.width }} {{ scatter.height + 30 }}" role="img" aria-label="Qualidade por {{ scatter.x_label }}">
+  <style>
+    .chart text { font: 12px system-ui, sans-serif; fill: var(--text-secondary, #666666); }
+    .chart .grid { stroke: var(--grid, #e5e5e5); stroke-width: 1; }
+    .chart .front { fill: var(--series-1, #257de0); stroke: var(--surface-1, #ffffff); stroke-width: 2; }
+    .chart .other { fill: var(--surface-1, #ffffff); stroke: var(--muted, #8c8c8c); stroke-width: 2; }
+    .chart .point-label { fill: var(--text-primary, #191919); }
+  </style>
+  {% for y, tick in scatter.y_ticks %}
+  <line class="grid" x1="60" x2="{{ scatter.width - 140 }}" y1="{{ '%.1f'|format(y) }}" y2="{{ '%.1f'|format(y) }}"/>
+  <text x="52" y="{{ '%.1f'|format(y + 4) }}" text-anchor="end">{{ tick }}</text>
+  {% endfor %}
+  {% for x, tick in scatter.x_ticks %}
+  <text x="{{ '%.1f'|format(x) }}" y="{{ scatter.height + 4 }}" text-anchor="middle">{{ tick }}</text>
+  {% endfor %}
+  <text x="{{ (scatter.width - 80) // 2 }}" y="{{ scatter.height + 24 }}" text-anchor="middle">{{ scatter.x_label }}</text>
+  {% for p in scatter.points %}
+  <g>
+    <title>{{ p.label }}{% if p.front %} (fronteira de Pareto){% endif %}</title>
+    <circle class="{{ 'front' if p.front else 'other' }}" cx="{{ '%.1f'|format(p.x) }}" cy="{{ '%.1f'|format(p.y) }}" r="6"/>
+    <text class="{{ 'point-label' if p.front }}" x="{{ '%.1f'|format(p.x + 9) }}" y="{{ '%.1f'|format(p.y - 8) }}">{{ p.label }}{{ ' ★' if p.front }}</text>
+  </g>
+  {% endfor %}
+</svg>
