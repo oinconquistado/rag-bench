@@ -17,11 +17,11 @@
 6. **Only necessary code:** the minimum that fulfils the scenarios. No speculative abstractions or "for later" scaffolding.
 7. **Measurement integrity first:** a number is never tuned, edited or compared outside the rules of *Measurement Integrity*. When convenience and a correct number conflict, the correct number wins.
 8. **The golden set is human territory:** an agent may draft questions, never mark them `reviewed: true`, and never edit a reviewed one unasked.
-9. **Promotion is ordered and one-way:** `development` → `main`. Never skip it, never push to `main` directly.
+9. **Promotion is ordered and one-way:** `development` → `main`, when the user asks. Never skip it; `main` receives only `development`, merged and pushed directly (no PR needed).
 10. **Paid or irreversible operations** (an evaluation that calls a paid or rate-limited model beyond the smoke, dropping indexes, rotating secrets, publishing the report) run **only after explicit user confirmation** — never as a side effect of another task.
 11. **Documentation, code identifiers and commit messages in English.** User-facing copy (prompts, golden set, report, README) is Brazilian Portuguese.
 12. **Respect module boundaries** at all times.
-13. **No Pull Requests unless explicitly requested.** Default: merge the feature branch into `development`, then delete it. The promotion to `main` is the one PR, opened when the user asks for it.
+13. **No Pull Requests unless explicitly requested.** Default: merge the feature branch into `development`, then delete it. The promotion merges `development` into `main` locally and pushes it.
 
 ### Priority order (when rules conflict)
 
@@ -135,7 +135,7 @@ Promotion to `main` is a separate, deliberate step.
 | `main` | what testers clone and run locally, the README's numbers | **What recruiters and users see** |
 
 - Always by merge, always in order. Never merge a feature branch into `main`; never rebase or force-push `development` or `main`.
-- **To `main`:** a PR the user asks for; the eval smoke runs locally and its `ragbench compare` against `main` is pasted there; the whole unit and integration suites green on the commit; the README's numbers come from a full run of the same `METRICS_VERSION`.
+- **To `main`:** when the user asks, `git merge --no-ff development` on `main` and push; the eval smoke runs locally and its `ragbench compare` against `main` goes in the merge commit message; the whole unit and integration suites green on the commit; the README's numbers come from a full run of the same `METRICS_VERSION`.
 - **Hotfix:** branch from `main`, fix, merge to `main` (with approval), then back-merge into `development` immediately.
 
 ## Measurement Integrity
@@ -192,7 +192,7 @@ The product is a number people trust. These rules protect it; each one is pinned
 - **Scope before running:** by tier. T2 runs the affected tests (`pytest-testmon`); T3 the whole unit suite, the integration suite and the eval smoke. The full evaluation runs only on request.
 - **Markers:** unit (default, no IO), `integration` (pgvector from `docker compose`), `eval` (real models, costs calls). `uv run pytest` runs unit only.
 - **Unit tests never touch the network:** `FakeLLM`, `FakeEmbedder` and `MemoryStore`; a socket guard fails any test that opens a connection.
-- **The eval smoke** is the fixed list of 15 `dev` questions on the default config; it runs locally, when its tier asks and before the promotion PR.
+- **The eval smoke** is the fixed list of 15 `dev` questions on the default config; it runs locally, when its tier asks and before a promotion.
 - **Coverage is measured, never guessed** (`pytest-cov`), with unit and integration merged.
 - **Quality gates:** the pre-commit hook stays fast (secrets scan + ruff only). No "known failures" list — fix red, don't tolerate it.
 - **When implementation changes:** update tests in the same commit; drop obsolete ones; a bug fixed without coverage gets a test that would have failed before.
@@ -235,7 +235,7 @@ report    →  (run files only)
 | Language | Python 3.12, `uv` (lockfile versioned) |
 | Interfaces | Typer (CLI), FastAPI + Uvicorn (API), Pydantic v2 + pydantic-settings |
 | Retrieval | sentence-transformers (`intfloat/multilingual-e5-small`), PostgreSQL 17 + pgvector (HNSW, cosine), `psycopg` 3 |
-| Models | Remote only, one OpenAI-compatible client: Gemini API (default, ADR 0005) or OpenAI by `base_url`; no local LLM |
+| Models | One OpenAI-compatible client: Gemini API for the benchmark (ADR 0005); local Ollama for the pages (`--profile ollama-gpu`, ADR 0017), by `base_url` |
 | Report | Jinja2 (autoescape), static HTML, inline SVG charts (no JavaScript) |
 | Quality | ruff, mypy (strict), pytest, pytest-testmon, pytest-cov, hypothesis, pip-audit |
 | Infra | Docker Compose, local only (ADR 0016): `docker compose up -d` the database, `--profile app` also the API on 127.0.0.1:8000; no cloud, no CI |
@@ -274,8 +274,8 @@ report    →  (run files only)
 
 ### Before promotion
 
-- [ ] `development` → `main` by a PR the user asked for, no direct push?
-- [ ] Eval smoke run locally and its compare pasted on the PR; unit and integration suites green on the commit?
+- [ ] `development` → `main` merged because the user asked, nothing but `development` in it, no force push?
+- [ ] Eval smoke run locally and its compare in the merge message; unit and integration suites green on the commit?
 - [ ] README numbers from a full run of the current `METRICS_VERSION`, on the `test` split?
 - [ ] The README's numbers come from a run of a `public: true` corpus (`report --for-pages` passes)?
 - [ ] Hotfix back-merge planned?

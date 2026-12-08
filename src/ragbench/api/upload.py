@@ -11,7 +11,7 @@ from fastapi.responses import HTMLResponse
 from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import FormData, UploadFile
 
-from ragbench.api.deps import GRID, STATUS, ServicesDep, authorize, templates
+from ragbench.api.deps import GRID, STATUS, ServicesDep, authorize, pages_grid, templates
 from ragbench.config import GridConfig, Settings, load_grid
 from ragbench.errors import RagbenchError
 from ragbench.runner.adhoc import (
@@ -41,7 +41,7 @@ def get_upload_limits() -> UploadLimits:
 
 @lru_cache(maxsize=1)
 def get_grid() -> GridConfig:
-    return load_grid(GRID)
+    return pages_grid(load_grid(GRID), Settings())
 
 
 GridDep = Annotated[GridConfig, Depends(get_grid)]

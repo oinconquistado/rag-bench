@@ -33,7 +33,42 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      ollama-models:  # only with a local-model profile (ADR 0017)
+        condition: service_completed_successfully
+        required: false
+
+  # Local models (ADR 0017): `--profile ollama` runs them on the CPU, `--profile ollama-gpu`
+  # on an NVIDIA GPU (needs the nvidia-container-toolkit). Published on 127.0.0.1 only.
+  ollama: &ollama
+    profiles: ["ollama"]
+    image: ollama/ollama:0.40.21
+    volumes:
+      - ollama:/root/.ollama
+    ports:
+      - "127.0.0.1:11434:11434"
+
+  ollama-gpu:
+    <<: *ollama
+    profiles: ["ollama-gpu"]
+    networks:
+      default:
+        aliases: [ollama]
+    devices:
+      - nvidia.com/gpu=all  # CDI: the nvidia-container-toolkit generates the spec
+
+  # Downloads the generator and the judge once (kept in the `ollama` volume), then exits.
+  ollama-models:
+    profiles: ["ollama", "ollama-gpu"]
+    image: ollama/ollama:0.40.21
+    environment:
+      OLLAMA_HOST: ollama:11434
+    entrypoint:
+      - /bin/sh
+      - -c
+      - until ollama list >/dev/null 2>&1; do sleep 1; done;
+        ollama pull "${GEN_MODEL:-gemma3:4b}" && ollama pull "${JUDGE_MODEL:-qwen2.5:3b}"
 
 volumes:
   pgdata:
   state:
+  ollama:
