@@ -7,7 +7,7 @@ from fastapi import APIRouter, Response
 
 from ragbench.errors import RagbenchError
 
-ROOT = Path(__file__).parent / "static"
+ROOT = Path(__file__).parent / "assets"
 MEDIA_TYPES = {".woff2": "font/woff2", ".js": "text/javascript"}
 ASSETS = {
     p.relative_to(ROOT).as_posix(): MEDIA_TYPES[p.suffix]
