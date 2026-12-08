@@ -215,7 +215,7 @@ Toda média sai com IC de 95% por bootstrap percentil (1000 reamostragens, semen
 
 - `site/index.html`: resumo (vencedora ou empate técnico, com o intervalo pareado), qualidade por configuração com barras de erro, recall@k, Pareto qualidade × custo, quebra por categoria, divergências entre as duas melhores com a **evidência destacada** nos trechos, confiabilidade do juiz e manifesto;
 - `site/playground.html`: todas as perguntas avaliadas com a resposta de cada configuração;
-- `site/summary.md` e `site/quality.svg`: a versão curta para o PR de promoção e para este README.
+- `site/summary.md` e `site/quality.svg`: a versão curta para a promoção à `main` e para este README.
 
 O relatório é gerado na sua máquina (`ragbench report`) e abre direto do disco; nada é publicado na internet (ADR 0016).
 
@@ -328,7 +328,7 @@ Outro provedor remoto compatível com OpenAI (como a OpenAI) funciona trocando `
 | `ragbench golden validate` / `golden stats` | Localiza as evidências; contagens por categoria, split e revisão |
 | `ragbench run <grade> [--stage retrieval] [--split] [--limit] [--max-calls] [--stop-at-budget] [--resume ID \| --continue]` | Executa a grade; retomável |
 | `ragbench report runs/<id> [--for-pages]` | Gera o site em `site/`; `--for-pages` recusa execução cujos números não podem ir para o README |
-| `ragbench compare runs/<pr> --base runs/<main>` | Para o PR de promoção: diferença pareada só entre execuções comparáveis |
+| `ragbench compare runs/<pr> --base runs/<main>` | Para a promoção à `main`: diferença pareada só entre execuções comparáveis |
 | `ragbench judge sample` / `judge agreement` | Amostra cega para rótulo humano; concordância e κ de Cohen |
 
 Códigos de saída do `run`: 0 completa, 3 parou no orçamento (`budget_reached`, retomável), 4 parou por provedor falhando (disjuntor). Toda falha é um código (`golden_empty`, `budget_exceeded`, `run_mismatch`, `index_stale`, `llm_rate_limited`, `judge_invalid_json`, `db_unreachable`...), nunca o texto do provedor, que pode ecoar a entrada.
@@ -371,7 +371,7 @@ Detalhes em [`docs/SPEC.md`](docs/SPEC.md), nas decisões de [`docs/adr/`](docs/
 
 ## Engenharia e qualidade
 
-O projeto foi desenvolvido com um fluxo explícito, descrito em [`AGENTS.md`](AGENTS.md): plano antes do código, cenários BDD (Dado / Quando / Então) antes dos testes, TDD (Red → Green → Refactor), branch a partir de `development` e promoção para `main` só por PR.
+O projeto foi desenvolvido com um fluxo explícito, descrito em [`AGENTS.md`](AGENTS.md): plano antes do código, cenários BDD (Dado / Quando / Então) antes dos testes, TDD (Red → Green → Refactor), branch a partir de `development` e promoção para `main` por merge, só a partir de `development`.
 
 **Níveis de mudança e gates.** Cada mudança é classificada pelo que pode afetar, e `uv run gate --tier <T>` roda exatamente os gates daquele nível, antes de cada merge:
 
@@ -392,7 +392,7 @@ O projeto foi desenvolvido com um fluxo explícito, descrito em [`AGENTS.md`](AG
 - `psycopg` só em `store/pgvector.py`; SDK da OpenAI só em `llm.py` e `embeddings.py`;
 - `|safe` e `Markup` só nos lugares permitidos (hoje, nenhum).
 
-**Sem CI na nuvem** (ADR 0016): o GitHub Actions saiu porque a conta ficou bloqueada por cobrança, e o Railway saiu para não expor a API nem dados na internet. Os gates rodam localmente antes de cada merge, a integração e o eval smoke também (gate T3), e o `ragbench compare` vai à mão para o PR de promoção.
+**Sem CI na nuvem** (ADR 0016): o GitHub Actions saiu porque a conta ficou bloqueada por cobrança, e o Railway saiu para não expor a API nem dados na internet. Os gates rodam localmente antes de cada merge, a integração e o eval smoke também (gate T3), e o `ragbench compare` vai à mão na mensagem do merge de promoção.
 
 ## Segurança
 
