@@ -219,7 +219,7 @@ report    →  (run files only)
 | `generate`, `retrieval` | Answering a question from an index config |
 | `golden` | Loading, validating and locating evidence |
 | `metrics` | `retrieval` (pure), `judge` (through `LLMClient`), `stats` (pure) |
-| `runner` | The grid, resume, the manifest; writes run files (`runfiles`: their names and readers) |
+| `runner` | The grid, resume, the manifest; writes run files (`runfiles`: their names and readers); `adhoc` measures an uploaded document, writing nothing |
 | `labels` | Blind judge samples for human labels, and judge-vs-human agreement |
 | `report` | Static site and `summary.md` from run files |
 | `api`, `cli` | Entry points only: parse, call, print |

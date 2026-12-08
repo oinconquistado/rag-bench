@@ -287,6 +287,7 @@ Códigos de saída do `run`: 0 completa, 3 parou no orçamento (`budget_reached`
 | `GET /runs`, `GET /runs/{id}` | Execuções, com manifesto e resumo |
 | `GET /`, `POST /` | Playground em formulário: pergunta, configuração da grade, resposta, trechos e notas do juiz |
 | `/site/` | O relatório publicado pelo job de avaliação (lido do Postgres, CSP sem script) |
+| `GET /upload`, `POST /upload` | Medir um documento seu: envie um `.md`, `.txt` ou `.html` (até 50 KB) com até 5 perguntas e as evidências copiadas do texto; recuperação em todas as configurações, sem custo, e geração com juiz na configuração escolhida. Nada é guardado nem entra no relatório (ADR 0014) |
 
 As rotas que chamam modelo exigem `RAGBENCH_API_TOKEN` (`Authorization: Bearer`, ou o campo do formulário) e recusam com 401 **antes** de qualquer chamada; requisições de outro site são recusadas com 403, para que uma página aberta no navegador não gaste a chave. A saída do modelo é renderizada como texto escapado, nunca como HTML. A mesma imagem (`Dockerfile`) roda no Railway, só em produção (ADR 0012, ADR 0013).
 
@@ -398,6 +399,7 @@ A especificação completa está em [`docs/SPEC.md`](docs/SPEC.md); cada área t
 | [0011](docs/adr/0011-evaluation-workflows-and-publishing.md) | Workflows de avaliação e publicação (substituído pelo 0013) |
 | [0012](docs/adr/0012-hosted-api-on-railway.md) | API hospedada no Railway |
 | [0013](docs/adr/0013-ci-and-evaluation-on-railway.md) | CI, avaliação agendada e relatório no Railway |
+| [0014](docs/adr/0014-measuring-an-uploaded-document.md) | Medir um documento enviado pelo usuário |
 
 ## Limitações
 
@@ -456,10 +458,12 @@ O código é distribuído sob a [licença MIT](LICENSE). O corpus de exemplo nã
 - Licença MIT para o código (`LICENSE`); o corpus mantém os próprios termos.
 - CI/CD do GitHub Actions removido (a conta bloqueada por cobrança recusava todo job); no lugar, no Railway: o gate T2 no build da imagem, deploy manual, o serviço `eval` com `ragbench eval-job` (desligado até o dono definir orçamento) e o relatório publicado no Postgres e servido pela API em `/site/` (ADR 0013).
 - Railway em operação manual: sem deploy automático nem agendamento; a API dorme quando ociosa e os índices são construídos uma vez por deploy (pré-deploy), para acordar rápido (ADR 0013).
+- Página `/upload` para medir um documento do usuário (ADR 0014): até 50 KB e 5 perguntas com evidência; Recall@k, Hit@k e MRR com IC 95% em todas as configurações da grade, sem chamar modelo, e geração com juiz (fidelidade, abstenção, qualidade) na configuração escolhida, dentro do limite de chamadas. Sem estado: nada vai para `runs/`, para o banco ou para o relatório.
 - Modelos só remotos: sem suporte a LLM local; `LLM_BASE_URL` e `LLM_API_KEY` são obrigatórias para chamar um modelo, e a API sem a chave mostra as páginas e recusa perguntas com `config_missing`.
 
 ## Measurement changelog
 
+- METRICS_VERSION 9 (página de upload, ADR 0014): nenhum número muda. `Settings` ganha os limites do upload, `ingest` ganha `document_from_text` (o mesmo caminho de `load_document`), `runner` ganha `adhoc`, e `evaluate_unit` só julga cobertura quando a pergunta tem pontos-chave, o que toda pergunta respondível do golden set tem.
 - METRICS_VERSION 8 (CI no Railway): nenhum número muda. `Settings` ganha `RAGBENCH_EVAL_MAX_CALLS` e `RAGBENCH_PUBLISH`, e `store/` ganha a tabela do relatório publicado (ADR 0013); a versão sobe porque `config.py` e `store/` são caminhos de medição.
 - METRICS_VERSION 7 (API no Railway): nenhum número muda. `Settings` ganha `RAGBENCH_API_TOKEN`, que só a API lê (ADR 0012); a versão sobe porque `config.py` é caminho de medição.
 - METRICS_VERSION 6 (Fase 10): nenhum número muda. A grade aceita uma lista explícita de perguntas (o smoke) e o manifesto registra `limit` e `corpus_public`, que decidem o que pode ser publicado (ADR 0011).

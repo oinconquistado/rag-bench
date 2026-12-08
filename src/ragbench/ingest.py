@@ -68,16 +68,19 @@ def html_to_text(html: str) -> str:
     return "\n\n".join(p for p in paragraphs if p)
 
 
-def load_document(path: Path, root: Path) -> Document:
-    fmt = FORMATS[path.suffix.lower()]
-    raw = path.read_text(encoding="utf-8")
+def document_from_text(doc_id: str, raw: str, fmt: str, source: str) -> Document:
+    """A document from raw text in one of FORMATS' values (an uploaded file, a corpus file)."""
     text = html_to_text(raw) if fmt == "html" else raw
+    return Document(doc_id=doc_id, text=normalize(text), source=source, metadata={"format": fmt})
+
+
+def load_document(path: Path, root: Path) -> Document:
     relative = path.relative_to(root)
-    return Document(
-        doc_id=relative.with_suffix("").as_posix(),
-        text=normalize(text),
-        source=relative.as_posix(),
-        metadata={"format": fmt},
+    return document_from_text(
+        relative.with_suffix("").as_posix(),
+        path.read_text(encoding="utf-8"),
+        FORMATS[path.suffix.lower()],
+        relative.as_posix(),
     )
 
 

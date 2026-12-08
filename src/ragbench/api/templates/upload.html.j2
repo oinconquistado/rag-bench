@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; form-action 'self'">
+<title>rag-bench · medir um documento</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { margin: 0 auto; max-width: 960px; padding: 24px; font: 15px/1.5 system-ui, sans-serif; }
+  input[type=text], textarea { width: 100%; font: inherit; box-sizing: border-box; }
+  textarea { min-height: 3em; }
+  fieldset { border: 1px solid rgba(127,127,127,.35); border-radius: 8px; margin: 12px 0; }
+  table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 4px 8px; border-bottom: 1px solid rgba(127,127,127,.25); }
+  .answer { white-space: pre-wrap; padding: 12px; border-radius: 8px; background: rgba(127,127,127,.12); }
+  .passage { white-space: pre-wrap; font-size: .85rem; border-left: 3px solid #8c8c8c; padding-left: 8px; margin: 8px 0; }
+  .passage.evidence { border-left-color: #2e7d32; }
+  .note { color: #8c8c8c; font-size: .9rem; } .error { color: #b54708; font-weight: 600; }
+</style>
+</head>
+<body>
+{% macro ci(i) %}{% if i %}{{ "%.2f"|format(i.mean) }} <span class="note">[{{ "%.2f"|format(i.low) }}–{{ "%.2f"|format(i.high) }}]</span>{% else %}—{% endif %}{% endmacro %}
+{% macro num(v) %}{{ "%.2f"|format(v) if v is not none else "—" }}{% endmacro %}
+{% set messages = {
+  "upload_too_large": "o documento passa do limite de tamanho",
+  "upload_invalid": "envie um arquivo .md, .txt ou .html em UTF-8, com texto, e ao menos uma pergunta escrita",
+  "evidence_not_found": "o trecho de evidência não está no documento, ou aparece mais de uma vez; copie um trecho exato e mais longo",
+  "budget_exceeded": "perguntas demais para gerar e julgar dentro do limite de chamadas",
+  "config_missing": "a chave do provedor de modelos ainda não foi configurada; meça só a recuperação",
+} %}
+<h1>rag-bench · medir um documento</h1>
+<p class="note"><a href="/">← playground do CDC</a></p>
+<p class="note">Envie um documento seu e escreva perguntas sobre ele. Para cada pergunta, cole o trecho do documento que a responde (a evidência); deixe a evidência vazia se o documento não responde, e o bot deveria se abster. A recuperação é medida em todas as configurações da grade, sem chamar modelo. A geração e o juiz rodam só na configuração que você escolher. Nada é guardado: o documento é processado nesta requisição e descartado.</p>
+<form method="post" action="/upload" enctype="multipart/form-data">
+  <p><label>Documento (.md, .txt ou .html, UTF-8, até {{ limits.max_bytes // 1000 }} KB)
+    <input type="file" name="file" accept=".md,.txt,.html,.htm" required></label></p>
+  {% for n in range(1, limits.max_questions + 1) %}{% set q = questions[n - 1] if questions|length >= n else none %}
+  <fieldset><legend>Pergunta {{ n }}</legend>
+    <input type="text" name="q{{ n }}" maxlength="1000" value="{{ q.text if q else '' }}" placeholder="a pergunta">
+    <textarea name="e{{ n }}" maxlength="2000" placeholder="trecho de evidência copiado do documento (vazio: o documento não responde)">{{ q.evidence if q else '' }}</textarea>
+  </fieldset>
+  {% endfor %}
+  <p><label>Gerar e julgar respostas com
+    <select name="generate">
+      <option value="">não gerar: só recuperação, sem custo</option>
+      {% for c in configs %}<option value="{{ c }}"{{ ' selected' if c == chosen }}>{{ c }}</option>{% endfor %}
+    </select></label></p>
+  <p class="note">Gerar custa até {{ calls_per_question }} chamadas por pergunta (gerador {{ generator }}, juiz {{ judge }}), no máximo {{ max_calls }} por envio; repetições saem do cache.</p>
+  <p><label>Token de acesso <input type="password" name="token" autocomplete="current-password" required></label>
+    <button type="submit">Medir</button></p>
+</form>
+{% if error %}<p class="error">Erro: {{ error }}{% if error_question %} (pergunta {{ error_question }}){% endif %}{% if error in messages %}: {{ messages[error] }}{% endif %}</p>{% endif %}
+{% if result %}
+<p class="note">Medição avulsa: não entra no relatório e não é comparável ao benchmark do CDC (outro documento, perguntas sem revisão, sem o juiz de cobertura). Com poucas perguntas, os intervalos de 95% são largos; diferenças dentro deles são empate técnico.</p>
+<p>Documento com {{ result.chars }} caracteres · {{ result.questions|length }} perguntas, {{ result.questions|selectattr("answerable")|list|length }} com evidência.</p>
+<h2>Recuperação</h2>
+<table>
+  <tr><th>Configuração</th><th>Recall@k</th><th>Hit@k</th><th>MRR</th><th>n</th>{% for q in result.questions %}<th>P{{ q.n }}</th>{% endfor %}</tr>
+  {% for r in result.retrieval %}
+  <tr><td>{{ r.config_id }}</td><td>{{ ci(r.recall) }}</td><td>{{ ci(r.hit) }}</td><td>{{ ci(r.mrr) }}</td><td>{{ r.recall.n if r.recall else 0 }}</td>{% for v in r.per_question %}<td>{{ num(v) }}</td>{% endfor %}</tr>
+  {% endfor %}
+</table>
+<p class="note">Recall@k por pergunta nas colunas P; “—” para perguntas sem evidência. Intervalos de 95% por bootstrap sobre as perguntas.</p>
+{% if result.generation %}{% set g = result.generation %}
+<h2>Geração e juiz · {{ g.config_id }}</h2>
+<table>
+  <tr><th>Qualidade</th><th>Fidelidade</th><th>Abstenção correta</th><th>Abstenção indevida</th><th>Com erro</th></tr>
+  <tr><td>{{ ci(g.quality) }}</td><td>{{ ci(g.faithfulness) }}</td><td>{{ ci(g.correct_abstention) }}</td><td>{{ ci(g.false_abstention) }}</td><td>{{ g.errors }} de {{ g.rows|length }}</td></tr>
+</table>
+{% if g.error %}<p class="error">Geração interrompida: {{ g.error }}. As perguntas seguintes não foram respondidas; a recuperação acima vale.</p>{% endif %}
+{% for row in g.rows %}
+<h3>P{{ row.n }}. {{ row.question }}</h3>
+<p class="answer">{{ row.answer if row.answer is not none else "(sem resposta: " ~ row.generation.error ~ ")" }}</p>
+<p class="note">Citações: {{ row.citations|join(", ") or "nenhuma" }} · qualidade {{ num(row.quality) }} · fidelidade {{ num(row.scores.faithfulness) }}{% if row.answerable %} · abstenção indevida {{ num(row.scores.false_abstention) }}{% else %} · abstenção correta {{ num(row.scores.correct_abstention) }}{% endif %}{% if row.errors %} · erros: {{ row.errors.values()|join(", ") }}{% endif %}</p>
+{% for p in row.retrieved %}
+<div class="passage{{ ' evidence' if p.covers_evidence }}"><span class="note">[{{ loop.index }}] {{ p.start }}–{{ p.end }} · {{ "%.3f"|format(p.score) }}{{ " · contém a evidência" if p.covers_evidence }}</span>
+{{ p.text }}</div>
+{% endfor %}
+{% endfor %}
+{% endif %}
+{% endif %}
+</body>
+</html>
