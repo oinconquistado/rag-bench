@@ -29,6 +29,7 @@ ErrorCode = Literal[
     "run_mismatch",
     "run_not_found",
     "sample_test_split",
+    "site_not_found",
 ]
 
 

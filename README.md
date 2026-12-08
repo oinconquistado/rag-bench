@@ -18,7 +18,7 @@ O rag-bench faz parte do meu **portfólio** ([@oinconquistado](https://github.co
 
 1. **O ciclo completo de RAG**, da ingestão à resposta citada: normalização, chunking com offsets, embeddings locais, pgvector com HNSW, geração com citação e abstenção, API e playground.
 2. **Avaliação rigorosa, inclusive do avaliador:** métricas de recuperação determinísticas, juízes LLM com saída validada, intervalos por bootstrap, comparação pareada e a concordância do juiz com rótulos humanos cegos (κ de Cohen).
-3. **Engenharia que protege o número:** fronteiras entre módulos, saídas HTML e workflows são vigiadas por testes estáticos; as regras da medição, por testes unitários e de propriedade e por um gate que exige subir a `METRICS_VERSION`; cada decisão vira um ADR; nenhuma execução paga começa sem dizer quanto vai custar.
+3. **Engenharia que protege o número:** fronteiras entre módulos e saídas HTML são vigiadas por testes estáticos, e um commit vermelho nem chega a virar imagem; as regras da medição, por testes unitários e de propriedade e por um gate que exige subir a `METRICS_VERSION`; cada decisão vira um ADR; nenhuma execução paga começa sem dizer quanto vai custar.
 
 O README é propositalmente técnico: é a vitrine do projeto. Se você só quer rodar, pule para [Início rápido](#início-rápido).
 
@@ -215,7 +215,9 @@ Toda média sai com IC de 95% por bootstrap percentil (1000 reamostragens, semen
 
 - `site/index.html`: resumo (vencedora ou empate técnico, com o intervalo pareado), qualidade por configuração com barras de erro, recall@k, Pareto qualidade × custo, quebra por categoria, divergências entre as duas melhores com a **evidência destacada** nos trechos, confiabilidade do juiz e manifesto;
 - `site/playground.html`: todas as perguntas avaliadas com a resposta de cada configuração;
-- `site/summary.md` e `site/quality.svg`: a versão curta para o comentário de PR e para este README.
+- `site/summary.md` e `site/quality.svg`: a versão curta para o PR de promoção e para este README.
+
+No Railway, o job de avaliação publica o relatório de uma execução publicável, e a API o serve em `/site/` (ADR 0013).
 
 Tudo em PT-BR (vírgula decimal, intervalos como `0,62 [0,50; 0,88]`), sem JavaScript.
 
@@ -269,7 +271,8 @@ Outro provedor compatível com OpenAI (OpenAI, Ollama em `/v1`) funciona trocand
 | `ragbench golden validate` / `golden stats` | Localiza as evidências; contagens por categoria, split e revisão |
 | `ragbench run <grade> [--stage retrieval] [--split] [--limit] [--max-calls] [--stop-at-budget] [--resume ID \| --continue]` | Executa a grade; retomável |
 | `ragbench report runs/<id> [--for-pages]` | Gera o site; `--for-pages` recusa execução que não pode ser publicada |
-| `ragbench compare runs/<pr> --base runs/<main>` | Comentário de PR: diferença pareada só entre execuções comparáveis |
+| `ragbench eval-job [grade]` | A avaliação agendada (Railway): desligada sem `RAGBENCH_EVAL_MAX_CALLS`; retoma a grade até o orçamento do dia e publica só com `RAGBENCH_PUBLISH=on` e execução publicável |
+| `ragbench compare runs/<pr> --base runs/<main>` | Para o PR de promoção: diferença pareada só entre execuções comparáveis |
 | `ragbench judge sample` / `judge agreement` | Amostra cega para rótulo humano; concordância e κ de Cohen |
 
 Códigos de saída do `run`: 0 completa, 3 parou no orçamento (`budget_reached`, retomável), 4 parou por provedor falhando (disjuntor). Toda falha é um código (`golden_empty`, `budget_exceeded`, `run_mismatch`, `index_stale`, `llm_rate_limited`, `judge_invalid_json`, `db_unreachable`...), nunca o texto do provedor, que pode ecoar a entrada.
@@ -283,9 +286,9 @@ Códigos de saída do `run`: 0 completa, 3 parou no orçamento (`budget_reached`
 | `POST /ask` | `{question, chunk_size, overlap, top_k, evaluate}` → resposta, citações, modelo, trechos com offsets e, com `evaluate`, abstenção e fidelidade julgadas na hora |
 | `GET /runs`, `GET /runs/{id}` | Execuções, com manifesto e resumo |
 | `GET /`, `POST /` | Playground em formulário: pergunta, configuração da grade, resposta, trechos e notas do juiz |
-| `/site/` | O relatório gerado |
+| `/site/` | O relatório publicado pelo job de avaliação (lido do Postgres, CSP sem script) |
 
-As rotas que chamam modelo exigem `RAGBENCH_API_TOKEN` (`Authorization: Bearer`, ou o campo do formulário) e recusam com 401 **antes** de qualquer chamada; requisições de outro site são recusadas com 403, para que uma página aberta no navegador não gaste a chave. A saída do modelo é renderizada como texto escapado, nunca como HTML. A mesma imagem (`Dockerfile`) roda no Railway, só em produção (ADR 0012).
+As rotas que chamam modelo exigem `RAGBENCH_API_TOKEN` (`Authorization: Bearer`, ou o campo do formulário) e recusam com 401 **antes** de qualquer chamada; requisições de outro site são recusadas com 403, para que uma página aberta no navegador não gaste a chave. A saída do modelo é renderizada como texto escapado, nunca como HTML. A mesma imagem (`Dockerfile`) roda no Railway, só em produção, implantada a cada push na `main` (ADR 0012, ADR 0013).
 
 ## Arquivos de uma execução
 
@@ -313,7 +316,7 @@ Detalhes em [`docs/SPEC.md`](docs/SPEC.md), nas decisões de [`docs/adr/`](docs/
 
 O projeto foi desenvolvido com um fluxo explícito, descrito em [`AGENTS.md`](AGENTS.md): plano antes do código, cenários BDD (Dado / Quando / Então) antes dos testes, TDD (Red → Green → Refactor), branch a partir de `development` e promoção para `main` só por PR.
 
-**Níveis de mudança e gates.** Cada mudança é classificada pelo que pode afetar, e `uv run gate --tier <T>` roda exatamente os gates daquele nível, localmente e no CI:
+**Níveis de mudança e gates.** Cada mudança é classificada pelo que pode afetar, e `uv run gate --tier <T>` roda exatamente os gates daquele nível, localmente e no build da imagem:
 
 | Nível | Mudança | Gates |
 |---|---|---|
@@ -321,30 +324,29 @@ O projeto foi desenvolvido com um fluxo explícito, descrito em [`AGENTS.md`](AG
 | T1 | Visual (templates, CSS, texto) | + ruff, mypy strict, testes dos templates do relatório |
 | T2 | Comportamento que não move nota (CLI, API, caches) | + testes unitários afetados (`pytest-testmon`) |
 | T3 | Medição (chunker, prompts, juízes, métricas) | + suíte unitária inteira, integração, eval smoke e o passo `metrics-version` |
-| T4 | Workflows, segredos, dependências, schema | + `actionlint`, `pip-audit` |
+| T4 | Deploy, segredos, dependências, schema | + `pip-audit` |
 
-**Testes.** 307 testes coletados: 297 unitários (sem rede: um guard de socket falha qualquer teste que abra conexão; usam `FakeLLM`, `FakeEmbedder` e `MemoryStore`), 8 de integração (pgvector real e o modelo e5) e 2 de avaliação com modelos reais. Testes de propriedade com `hypothesis` para os chunkers, a sobreposição de offsets e o bootstrap; testes de valor conhecido para Recall@k, MRR, κ de Cohen e a nota de qualidade.
+**Testes.** 316 testes coletados: 305 unitários (sem rede: um guard de socket falha qualquer teste que abra conexão; usam `FakeLLM`, `FakeEmbedder` e `MemoryStore`), 9 de integração (pgvector real e o modelo e5) e 2 de avaliação com modelos reais. Testes de propriedade com `hypothesis` para os chunkers, a sobreposição de offsets e o bootstrap; testes de valor conhecido para Recall@k, MRR, κ de Cohen e a nota de qualidade.
 
 **Guards estáticos** (`tests/quality/`), regras do projeto que viram teste:
 
 - nenhum arquivo `.py` acima de 300 linhas;
 - `report` não importa runner, cliente LLM nem banco;
 - `psycopg` só em `store/pgvector.py`; SDK da OpenAI só em `llm.py` e `embeddings.py`;
-- `|safe` e `Markup` só nos lugares permitidos (hoje, nenhum);
-- workflows com ações fixadas por SHA, permissões mínimas por job, sem `pull_request_target`, Pages só pelo ambiente `github-pages`.
+- `|safe` e `Markup` só nos lugares permitidos (hoje, nenhum).
 
-**CI/CD** (GitHub Actions, construídos e verificados estaticamente; ainda não rodaram):
+**CI/CD no Railway** (ADR 0013; o GitHub Actions saiu porque a conta ficou bloqueada por cobrança):
 
-- `ci.yml`: gate T2 e a suíte de integração com pgvector como service container;
-- `eval-smoke.yml`: no PR para `main`, o smoke de 15 perguntas no código do PR e no da `main`, e um comentário com a diferença pareada;
-- `eval-full.yml`: a grade completa, retomável dia a dia dentro da cota gratuita, e a publicação no GitHub Pages só por acionamento manual.
+- **o build é o CI:** o estágio `check` do `Dockerfile` roda o gate T2; um commit vermelho falha o build e o deploy no ar continua;
+- **`api` e `eval`** são implantados a cada push na `main`; a integração e o eval smoke rodam localmente (gate T3), e o `ragbench compare` vai à mão para o PR de promoção;
+- **`eval`** roda `ragbench eval-job` com um volume para `runs/` e caches: desligado até o dono definir o orçamento diário, retoma a grade dia a dia (agendamento cron do Railway) e publica no Postgres, para a API servir em `/site/`, só com `RAGBENCH_PUBLISH=on` e uma execução publicável.
 
 ## Segurança
 
 - **Segredos só por variável de ambiente**, validados no boot; a chave nunca aparece em log, manifesto ou traceback.
-- **Guard do banco:** toda conexão passa por `ragbench.store.guard`, que só aceita `localhost` e o serviço do CI, a menos que `RAGBENCH_ALLOW_DB_HOST` **nomeie** o host; a ferramenta só cria, lê ou apaga tabelas `rb_*`.
+- **Guard do banco:** toda conexão passa por `ragbench.store.guard`, que só aceita `localhost` e o host `postgres`, a menos que `RAGBENCH_ALLOW_DB_HOST` **nomeie** o host; a ferramenta só cria, lê ou apaga tabelas `rb_*`.
 - **Corpus e saída do modelo são texto não confiável:** o prompt delimita os trechos, o Jinja2 escapa tudo e o playground mostra a resposta como texto.
-- **Só corpus público é publicado:** `SOURCES.md` declara `public: true|false`, e `report --for-pages` recusa o resto.
+- **Só corpus público é publicado:** `SOURCES.md` declara `public: true|false`, e o job de avaliação e `report --for-pages` recusam o resto.
 - Achados em aberto ficam em [`docs/security-backlog.md`](docs/security-backlog.md).
 
 ## Estrutura do repositório
@@ -372,9 +374,8 @@ rag-bench/
 │   └── config.py, errors.py, factory.py, runfiles.py
 ├── tests/                 # unit, integration, eval, quality (guards)
 ├── docs/                  # SPEC, ADRs, documentos do sistema
-├── .github/workflows/     # ci, eval-smoke, eval-full
 ├── docker-compose.yml     # Postgres 17 + pgvector local
-├── Dockerfile             # a API (Railway)
+├── Dockerfile             # gate T2 no build; a API e o job de avaliação (Railway)
 └── .devcontainer/         # Codespaces
 ```
 
@@ -394,15 +395,17 @@ A especificação completa está em [`docs/SPEC.md`](docs/SPEC.md); cada área t
 | [0008](docs/adr/0008-runner-resume-budget-and-aggregation.md) | Runner, retomada, orçamento e agregação |
 | [0009](docs/adr/0009-statistics-quality-score-and-report.md) | Estatística, nota de qualidade e relatório |
 | [0010](docs/adr/0010-judge-validation.md) | Validação do juiz contra rótulos humanos |
-| [0011](docs/adr/0011-evaluation-workflows-and-publishing.md) | Workflows de avaliação e publicação |
+| [0011](docs/adr/0011-evaluation-workflows-and-publishing.md) | Workflows de avaliação e publicação (substituído pelo 0013) |
 | [0012](docs/adr/0012-hosted-api-on-railway.md) | API hospedada no Railway |
+| [0013](docs/adr/0013-ci-and-evaluation-on-railway.md) | CI, avaliação agendada e relatório no Railway |
 
 ## Limitações
 
 - **Golden set pequeno:** cerca de 70 perguntas, 21 no `dev`. Intervalos largos são esperados; diferenças de 2 a 3 pontos costumam ser ruído.
 - **Juiz LLM:** é um modelo avaliando outro. Sua concordância com humanos é medida (Fase 8), mas os rótulos de fidelidade cobrem só as afirmações que o juiz extraiu.
 - **Um corpus, um idioma, um chunker:** CDC em português, cortes por tamanho fixo. Chunker estrutural, busca híbrida, reranker e reescrita de consulta ficam para a v2.
-- **Plano gratuito:** a grade completa pode levar vários dias de cota; os workflows de CI ainda não rodaram.
+- **Plano gratuito:** a grade completa pode levar vários dias de cota; o job de avaliação no Railway ainda não rodou com modelo.
+- **Sem checagem em PR:** o Railway não comenta nem barra PRs; um merge na `main` é checado pelo próprio build, depois do fato.
 
 ## Próximos passos
 
@@ -418,7 +421,7 @@ rag-bench is a portfolio project: a measuring stick for retrieval-augmented gene
 - **Retrieval** is scored deterministically (Evidence Recall@k, Hit@k, MRR) by character-offset overlap with human-located evidence; no model involved.
 - **Answers** are scored by LLM judges (faithfulness, key-point coverage, abstention) that answer Pydantic-validated JSON, use a model other than the generator, and are themselves checked against blind human labels (agreement and Cohen's kappa).
 - **Configurations** (chunk size, overlap, top-k) run in a two-stage grid: retrieval for all, generation and judging for a shortlist chosen on `dev` and measured on `test`. Every mean carries a 95% bootstrap interval; a difference whose paired interval includes zero is reported as a tie.
-- **Engineering:** one OpenAI-compatible client (content-addressed cache, bounded retries, budget, circuit breaker, error codes), pgvector with HNSW, a resumable runner with immutable run files, a static no-JavaScript report, a token-gated FastAPI playground, tiered quality gates, static guards on module boundaries, HTML sinks and workflows, and a gate that refuses a measurement change without a `METRICS_VERSION` bump.
+- **Engineering:** one OpenAI-compatible client (content-addressed cache, bounded retries, budget, circuit breaker, error codes), pgvector with HNSW, a resumable runner with immutable run files, a static no-JavaScript report, a token-gated FastAPI playground, tiered quality gates, static guards on module boundaries and HTML sinks, a T2 gate inside the image build on Railway, a scheduled resumable evaluation job, and a gate that refuses a measurement change without a `METRICS_VERSION` bump.
 
 No results are published yet: the golden set awaits human review. Run it with `uv sync`, `docker compose up -d` and `uv run ragbench run experiments/grid.yaml`; see "Início rápido" above. A technical demo, not legal advice. Code under the MIT licence; the corpus keeps its own terms (`data/corpus/SOURCES.md`).
 
@@ -451,9 +454,11 @@ O código é distribuído sob a [licença MIT](LICENSE). O corpus de exemplo nã
 - API hospedada no Railway (só produção), fechada por `RAGBENCH_API_TOKEN`; `ragbench index-grid` constrói os índices da grade; `Dockerfile` da API.
 - README de vitrine do portfólio: destaques técnicos, arquitetura com diagramas, passo a passo da medição, referência da CLI e da API, arquivos de uma execução, engenharia e qualidade, segurança e índice dos ADRs.
 - Licença MIT para o código (`LICENSE`); o corpus mantém os próprios termos.
+- CI/CD do GitHub Actions removido (a conta bloqueada por cobrança recusava todo job); no lugar, no Railway: o gate T2 no build da imagem, deploy a cada push na `main`, o serviço `eval` com `ragbench eval-job` (desligado até o dono definir orçamento) e o relatório publicado no Postgres e servido pela API em `/site/` (ADR 0013).
 
 ## Measurement changelog
 
+- METRICS_VERSION 8 (CI no Railway): nenhum número muda. `Settings` ganha `RAGBENCH_EVAL_MAX_CALLS` e `RAGBENCH_PUBLISH`, e `store/` ganha a tabela do relatório publicado (ADR 0013); a versão sobe porque `config.py` e `store/` são caminhos de medição.
 - METRICS_VERSION 7 (API no Railway): nenhum número muda. `Settings` ganha `RAGBENCH_API_TOKEN`, que só a API lê (ADR 0012); a versão sobe porque `config.py` é caminho de medição.
 - METRICS_VERSION 6 (Fase 10): nenhum número muda. A grade aceita uma lista explícita de perguntas (o smoke) e o manifesto registra `limit` e `corpus_public`, que decidem o que pode ser publicado (ADR 0011).
 - METRICS_VERSION 5 (Fase 9): nenhum número muda. O cache de embeddings passa a aceitar várias threads (a API atende em paralelo) e o nome da grade só aceita letras, dígitos, `_` e `-` (faz parte do id da execução). A versão sobe porque esses arquivos estão no caminho da medição.

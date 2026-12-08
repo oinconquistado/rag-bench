@@ -1,10 +1,13 @@
-# Only what the image needs; never secrets, caches, runs or local tooling.
+# Only what the build needs; never secrets, caches, runs or local tooling.
 *
 !pyproject.toml
 !uv.lock
 !README.md
+!AGENTS.md
+!CLAUDE.md
 !src/
-!data/corpus/
-!data/golden/
+!tests/
+!data/
 !experiments/
 **/__pycache__
+**/.pytest_cache

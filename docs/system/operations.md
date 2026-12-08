@@ -2,7 +2,7 @@
 
 ## Change tiers and the gate script
 
-`uv run gate --tier <T>` (`src/ragbench/gate.py`) is the one way to run a tier's gates, locally and in CI. Every step runs even after a failure; the summary lists passed, N/A and failed steps, and any failure exits non-zero.
+`uv run gate --tier <T>` (`src/ragbench/gate.py`) is the one way to run a tier's gates, locally and in the image build (the `Dockerfile`'s `check` stage runs T2). Every step runs even after a failure; the summary lists passed, N/A and failed steps, and any failure exits non-zero.
 
 | Tier | Steps |
 |---|---|
@@ -10,7 +10,7 @@
 | T1 | T0 + `ruff check`, `ruff format --check`, `mypy` (strict, `src/`), report template tests (`-m report`) |
 | T2 | T1 + affected unit tests (`pytest --testmon`) |
 | T3 | T1 + whole unit suite, integration suite (`-m integration`), eval smoke (`-m "eval and smoke"`), `metrics-version` (`python -m ragbench.version_check`) |
-| T4 | T3 + `actionlint`, `pip-audit` |
+| T4 | T3 + `pip-audit` |
 
 A pytest step that collects nothing (exit code 5) is **N/A** with its reason only where that is legitimate: report templates and integration before they exist, and testmon finding no affected test. An empty whole unit suite is a failure. The `eval-smoke` step checks first that it can run (`gate.smoke_ready`: an `LLM_API_KEY` and the 15 smoke questions reviewed): if not, it is N/A with the reason locally and a failure in CI (`CI` set).
 
@@ -27,9 +27,21 @@ Unit tests (default, `uv run pytest`) run from an empty temporary working direct
 
 The T3 and T4 gates run the integration suite: `docker compose up -d` first.
 
-## Workflows
+## Railway (ADR 0012, ADR 0013)
 
-- `ci.yml` — every push and PR, two jobs. `checks`: `uv sync --locked` then `uv run gate --tier T2` (no network, no models). `integration`: a `pgvector/pgvector:pg17` service container on `localhost:5432` and `uv run pytest -m integration`, with the Hugging Face cache kept by `actions/cache`. Least privilege (`contents: read`); actions pinned by commit SHA with the tag in a comment.
-- `eval-smoke.yml` — PRs into `main` from this repository's `development`: the smoke (`experiments/smoke.yaml`) on the PR's code and on `main`'s (own databases, shared content-addressed caches saved even on failure; any failure on `main`'s side = no base), `ragbench compare`, then a separate no-secret, no-checkout job with `pull-requests: write` posts or updates the comment. Needs the `LLM_API_KEY` secret.
-- `eval-full.yml` — `main` only; manual (`max_calls`, `publish`) or the daily schedule when the repository variable `EVAL_FULL_SCHEDULE` is `on`. `ragbench run experiments/grid.yaml --continue --stop-at-budget`: exit 3 (budget spent) is success, 4 (provider failing) a failure. `.cache` and `runs/` restored by prefix and saved under a unique key even after failure; an artifact only for a public corpus. A manual `publish` of a complete run builds `site/` cleanly with `ragbench report --for-pages` and deploys through the `github-pages` environment (add required reviewers there).
-- `tests/quality/test_workflows.py` pins the workflow rules (SHA pins, read-only default, per-job permissions, no `pull_request_target`, Pages only behind the environment, no secret or checkout in a PR-writing job). Decision record: `docs/adr/0011-evaluation-workflows-and-publishing.md`.
+No GitHub Actions: the GitHub account's billing lock refused every job. One Railway project, `rag-bench`, one environment, `production`, three services: `Postgres` (Railway's image, pgvector, private network only), `api` and `eval`. `api` and `eval` build the repository's `Dockerfile` from `main` on every push (wait-for-CI off). The project's ids are in Railway; nothing here depends on them.
+
+- **The build is the CI:** the `check` stage runs `gate --tier T2`; a red commit fails the build and the live deploy stays. The integration suite and the eval smoke run locally only (`uv run gate --tier T3`); never point the integration suite at Railway's database.
+- **`api`:** the image's command (`ragbench index-grid experiments/grid.yaml`, then Uvicorn on `$PORT`). Variables: `DATABASE_URL=${{Postgres.DATABASE_URL}}`, `RAGBENCH_ALLOW_DB_HOST=${{Postgres.RAILWAY_PRIVATE_DOMAIN}}`, `LLM_BASE_URL`, `GEN_MODEL`, `JUDGE_MODEL`; the owner sets `LLM_API_KEY` and `RAGBENCH_API_TOKEN`.
+- **`eval`:** start command `sh -c 'mkdir -p /app/state/cache /app/state/runs && chown -R app /app/state && exec setpriv --reuid=app --regid=app --init-groups ragbench eval-job'`, restart policy `NEVER`, a volume at `/app/state`, `RAILWAY_RUN_UID=0` (root only to hand the volume to `app`), the same database and model variables as `api`. Off until the owner sets `RAGBENCH_EVAL_MAX_CALLS` (and `LLM_API_KEY`); it publishes only with `RAGBENCH_PUBLISH=on` and a publishable run. Every deploy runs the job once; the daily run is the cron schedule the owner sets in the service settings (UTC, at least 5 minutes apart; a run still going skips the next).
+- **Reading a job:** `railway logs --service eval`; runs, caches and the built site stay on the volume (`railway volume browse`).
+- **Service settings** go through Railway's API, not `railway environment edit` (which reports success and applies nothing):
+
+```bash
+railway api 'mutation($s:String!,$e:String!){ serviceInstanceUpdate(serviceId:$s, environmentId:$e,
+  input:{restartPolicyType: NEVER, dockerfilePath: "Dockerfile", startCommand: "<as above>"}) }' \
+  --raw-var s=<service id> --raw-var e=<environment id>
+# the schedule: input:{cronSchedule: "17 9 * * *"} to turn it on, input:{cronSchedule: null} to turn it off
+```
+
+- **Never** print `railway variables` or dump them as JSON: they hold the database password and the owner's keys.

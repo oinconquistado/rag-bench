@@ -27,6 +27,10 @@ class Settings(BaseSettings):
     llm_base_url: str | None = None
     llm_api_key: SecretStr | None = None
     ragbench_api_token: SecretStr | None = None  # the API answers model routes only with it
+    # The scheduled evaluation (ragbench eval-job): off until the owner sets a daily budget;
+    # it publishes the report only when the owner also turns publishing on (ADR 0013).
+    ragbench_eval_max_calls: int | None = Field(default=None, gt=0)
+    ragbench_publish: Literal["on", "off"] = "off"
     gen_model: str | None = None
     judge_model: str | None = None
     embed_provider: EmbedProvider = "local"

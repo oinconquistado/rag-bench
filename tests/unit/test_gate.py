@@ -49,7 +49,7 @@ def test_tiers_are_cumulative_where_the_guide_says_so() -> None:
     assert set(names["T1"]) < set(names["T2"])
     assert set(names["T1"]) < set(names["T3"])
     assert set(names["T3"]) < set(names["T4"])
-    assert {"actionlint", "pip-audit"} <= set(names["T4"])
+    assert "pip-audit" in names["T4"]
 
 
 def test_a_failing_step_fails_the_gate_but_the_rest_still_run() -> None:

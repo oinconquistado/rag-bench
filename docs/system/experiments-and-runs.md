@@ -10,6 +10,8 @@ Decision records: `docs/adr/0002-free-tier-infrastructure.md`, `docs/adr/0008-ru
 
 `ragbench run experiments/grid.yaml [--stage full|retrieval] [--split dev|test] [--limit N] [--max-calls N] [--stop-at-budget] [--resume RUN_ID | --continue] [--runs-dir runs]`. `--continue` resumes the newest unfinished run that measures what the grid measures now (`runner.latest_resumable`), or starts one (after a complete grid: a new run, answered from the cache). Two runs started in the same second get a numbered suffix (`…Z-name-2`). Exit 0 complete; 3 stopped at the budget (`budget_reached`); 4 stopped by a failing provider. A grid may list `questions`: exactly those reviewed ids of `split` (the smoke, `experiments/smoke.yaml`); one missing refuses the run.
 
+`ragbench eval-job [grid] [--runs-dir runs]` is the scheduled evaluation on Railway (ADR 0013): off (exit 0, nothing built or called) without `RAGBENCH_EVAL_MAX_CALLS`; otherwise `index-grid`, then `run --continue --stop-at-budget --max-calls <that budget>` (a spent budget exits 0, a failing provider 4), then, with `RAGBENCH_PUBLISH=on` and a run that passes `report.publish`, the report replaces the published site (`jobs.publish_run`, `rb_site`).
+
 1. Select the reviewed questions of `split` (first N by id with `--limit`) and of the shortlist split; none → `golden_empty`.
 2. **Stage 1** (`runner.stage1`): index once per `IndexConfig`, retrieve once per question at the largest k, score Recall@k/Hit@k/MRR per config → `retrieval.jsonl`. No model.
 3. **Shortlist** from the shortlist split's retrieval means (ties by id).

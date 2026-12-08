@@ -1,6 +1,6 @@
 # ADR 0002 — Run everything on GitHub's free tier
 
-- Status: accepted; decisions 3–4 amended by ADR 0005 (GitHub Models was retired on 2026-07-30)
+- Status: accepted; decisions 3–4 amended by ADR 0005 (GitHub Models was retired on 2026-07-30); decision 5 by ADR 0012; decisions 1, 3 and 5 by ADR 0013 (CI, the scheduled evaluation and the report moved to Railway)
 - Date: 2026-12-07
 - Amends: SPEC §8 (experiment), §9 (report), §10 (CI/CD), Phase 9 (playground)
 

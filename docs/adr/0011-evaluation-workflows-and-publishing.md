@@ -1,6 +1,6 @@
 # ADR 0011 — Evaluation workflows, the PR comparison and publishing
 
-- Status: accepted (built and statically checked; not yet run: see Consequences)
+- Status: superseded by ADR 0013 (GitHub Actions removed; never ran because of a billing lock)
 - Date: 2026-12-07
 - SPEC phase: 10 (§10); amends ADR 0002 decision 3, follows ADR 0005
 

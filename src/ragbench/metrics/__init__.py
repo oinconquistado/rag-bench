@@ -2,4 +2,4 @@
 measurement changelog) whenever anything that can move a number changes; the T3 gate
 checks this (ragbench.version_check). Runs of different versions are never compared."""
 
-METRICS_VERSION = "7"
+METRICS_VERSION = "8"
