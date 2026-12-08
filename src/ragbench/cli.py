@@ -218,7 +218,7 @@ def eval_job(
         )  # fmt: skip
     except typer.Exit as stop:
         if stop.exit_code == 3:
-            return  # the day's budget is spent: the next run continues the same run
+            return  # this run's budget is spent: the next run continues the same run
         raise
     if settings.ragbench_publish != "on":
         typer.echo("publish: off (RAGBENCH_PUBLISH is not on)")

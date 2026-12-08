@@ -271,7 +271,7 @@ Outro provedor compatível com OpenAI (OpenAI, Ollama em `/v1`) funciona trocand
 | `ragbench golden validate` / `golden stats` | Localiza as evidências; contagens por categoria, split e revisão |
 | `ragbench run <grade> [--stage retrieval] [--split] [--limit] [--max-calls] [--stop-at-budget] [--resume ID \| --continue]` | Executa a grade; retomável |
 | `ragbench report runs/<id> [--for-pages]` | Gera o site; `--for-pages` recusa execução que não pode ser publicada |
-| `ragbench eval-job [grade]` | A avaliação agendada (Railway): desligada sem `RAGBENCH_EVAL_MAX_CALLS`; retoma a grade até o orçamento do dia e publica só com `RAGBENCH_PUBLISH=on` e execução publicável |
+| `ragbench eval-job [grade]` | A avaliação agendada (Railway): desligada sem `RAGBENCH_EVAL_MAX_CALLS`; retoma a grade até o orçamento da execução e publica só com `RAGBENCH_PUBLISH=on` e execução publicável |
 | `ragbench compare runs/<pr> --base runs/<main>` | Para o PR de promoção: diferença pareada só entre execuções comparáveis |
 | `ragbench judge sample` / `judge agreement` | Amostra cega para rótulo humano; concordância e κ de Cohen |
 
@@ -288,7 +288,7 @@ Códigos de saída do `run`: 0 completa, 3 parou no orçamento (`budget_reached`
 | `GET /`, `POST /` | Playground em formulário: pergunta, configuração da grade, resposta, trechos e notas do juiz |
 | `/site/` | O relatório publicado pelo job de avaliação (lido do Postgres, CSP sem script) |
 
-As rotas que chamam modelo exigem `RAGBENCH_API_TOKEN` (`Authorization: Bearer`, ou o campo do formulário) e recusam com 401 **antes** de qualquer chamada; requisições de outro site são recusadas com 403, para que uma página aberta no navegador não gaste a chave. A saída do modelo é renderizada como texto escapado, nunca como HTML. A mesma imagem (`Dockerfile`) roda no Railway, só em produção, implantada a cada push na `main` (ADR 0012, ADR 0013).
+As rotas que chamam modelo exigem `RAGBENCH_API_TOKEN` (`Authorization: Bearer`, ou o campo do formulário) e recusam com 401 **antes** de qualquer chamada; requisições de outro site são recusadas com 403, para que uma página aberta no navegador não gaste a chave. A saída do modelo é renderizada como texto escapado, nunca como HTML. A mesma imagem (`Dockerfile`) roda no Railway, só em produção (ADR 0012, ADR 0013).
 
 ## Arquivos de uma execução
 
@@ -338,8 +338,8 @@ O projeto foi desenvolvido com um fluxo explícito, descrito em [`AGENTS.md`](AG
 **CI/CD no Railway** (ADR 0013; o GitHub Actions saiu porque a conta ficou bloqueada por cobrança):
 
 - **o build é o CI:** o estágio `check` do `Dockerfile` roda o gate T2; um commit vermelho falha o build e o deploy no ar continua;
-- **`api` e `eval`** são implantados a cada push na `main`; a integração e o eval smoke rodam localmente (gate T3), e o `ragbench compare` vai à mão para o PR de promoção;
-- **`eval`** roda `ragbench eval-job` com um volume para `runs/` e caches: desligado até o dono definir o orçamento diário, retoma a grade dia a dia (agendamento cron do Railway) e publica no Postgres, para a API servir em `/site/`, só com `RAGBENCH_PUBLISH=on` e uma execução publicável.
+- **`api` e `eval`** vão ser implantados a cada push na `main` (por enquanto o deploy é manual, até a conta do Railway ter acesso ao repositório); a integração e o eval smoke rodam localmente (gate T3), e o `ragbench compare` vai à mão para o PR de promoção;
+- **`eval`** roda `ragbench eval-job` com um volume para `runs/` e caches: desligado até o dono definir um orçamento, que vale por execução (cada deploy, mudança de variável ou disparo do cron gasta até ele), retoma a grade execução a execução (agendamento cron do Railway) e publica no Postgres, para a API servir em `/site/`, só com `RAGBENCH_PUBLISH=on` e uma execução publicável.
 
 ## Segurança
 
@@ -454,7 +454,7 @@ O código é distribuído sob a [licença MIT](LICENSE). O corpus de exemplo nã
 - API hospedada no Railway (só produção), fechada por `RAGBENCH_API_TOKEN`; `ragbench index-grid` constrói os índices da grade; `Dockerfile` da API.
 - README de vitrine do portfólio: destaques técnicos, arquitetura com diagramas, passo a passo da medição, referência da CLI e da API, arquivos de uma execução, engenharia e qualidade, segurança e índice dos ADRs.
 - Licença MIT para o código (`LICENSE`); o corpus mantém os próprios termos.
-- CI/CD do GitHub Actions removido (a conta bloqueada por cobrança recusava todo job); no lugar, no Railway: o gate T2 no build da imagem, deploy a cada push na `main`, o serviço `eval` com `ragbench eval-job` (desligado até o dono definir orçamento) e o relatório publicado no Postgres e servido pela API em `/site/` (ADR 0013).
+- CI/CD do GitHub Actions removido (a conta bloqueada por cobrança recusava todo job); no lugar, no Railway: o gate T2 no build da imagem, deploy pela `main` (ligação pendente do acesso do Railway ao repositório), o serviço `eval` com `ragbench eval-job` (desligado até o dono definir orçamento) e o relatório publicado no Postgres e servido pela API em `/site/` (ADR 0013).
 
 ## Measurement changelog
 
