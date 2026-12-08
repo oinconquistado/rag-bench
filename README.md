@@ -463,6 +463,7 @@ O código é distribuído sob a [licença MIT](LICENSE). O corpus de exemplo nã
 
 ## Measurement changelog
 
+- METRICS_VERSION 10 (página de upload): nenhum número muda. `runner.adhoc` deixa de quebrar quando uma geração volta truncada (a linha de erro só tem as métricas da pergunta) e limita pergunta e evidência a 1000 e 2000 caracteres.
 - METRICS_VERSION 9 (página de upload, ADR 0014): nenhum número muda. `Settings` ganha os limites do upload, `ingest` ganha `document_from_text` (o mesmo caminho de `load_document`), `runner` ganha `adhoc`, e `evaluate_unit` só julga cobertura quando a pergunta tem pontos-chave, o que toda pergunta respondível do golden set tem.
 - METRICS_VERSION 8 (CI no Railway): nenhum número muda. `Settings` ganha `RAGBENCH_EVAL_MAX_CALLS` e `RAGBENCH_PUBLISH`, e `store/` ganha a tabela do relatório publicado (ADR 0013); a versão sobe porque `config.py` e `store/` são caminhos de medição.
 - METRICS_VERSION 7 (API no Railway): nenhum número muda. `Settings` ganha `RAGBENCH_API_TOKEN`, que só a API lê (ADR 0012); a versão sobe porque `config.py` é caminho de medição.

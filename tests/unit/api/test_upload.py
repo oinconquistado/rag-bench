@@ -89,6 +89,19 @@ def test_a_request_declaring_more_than_the_limit_is_refused_unread(client: TestC
     assert "upload_too_large" in page.text
 
 
+def test_an_oversized_request_is_refused_before_the_token_is_read(client: TestClient) -> None:
+    huge = b"a" * (LIMITS.max_bytes * 100)
+    page = client.post("/upload", data={**FORM, "token": "errado"}, files=upload(huge))
+    assert page.status_code == 413
+
+
+def test_the_form_says_what_leaves_the_request(client: TestClient) -> None:
+    page = client.get("/upload").text
+    assert "não é guardado" in page
+    assert "provedor" in page
+    assert "cache" in page
+
+
 def test_evidence_not_in_the_document_names_the_question(client: TestClient) -> None:
     form = {**FORM, "e2": "um trecho que o documento não tem"}
     page = client.post("/upload", data=form, files=upload(CORPUS.encode()))
