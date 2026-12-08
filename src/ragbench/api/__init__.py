@@ -22,7 +22,14 @@ from starlette.responses import Response
 
 from ragbench import factory
 from ragbench.api.site import router as site_router
-from ragbench.config import GeneratorConfig, IndexConfig, JudgeConfig, Settings, load_grid
+from ragbench.config import (
+    GeneratorConfig,
+    GridConfig,
+    IndexConfig,
+    JudgeConfig,
+    Settings,
+    load_grid,
+)
 from ragbench.embeddings import CachedEmbedder
 from ragbench.errors import RagbenchError
 from ragbench.generate import generate
@@ -50,12 +57,19 @@ STATUS = {
 class Services:
     embedder: CachedEmbedder
     store: VectorStore
-    llm: LLMClient
+    llm: LLMClient | None  # none until the owner sets the provider key: model routes refuse
     embedding_model: str
     generator: GeneratorConfig
     judge: JudgeConfig | None
     configs: tuple[tuple[int, int, int], ...] = ()  # (chunk_size, overlap, top_k) offered
     api_token: SecretStr | None = None  # none configured: every model route is refused
+
+
+def _llm_or_none(settings: Settings, grid: GridConfig) -> LLMClient | None:
+    try:
+        return factory.llm_client(settings, limits=grid.limits)
+    except factory.MissingSetting:
+        return None
 
 
 @lru_cache(maxsize=1)
@@ -64,7 +78,7 @@ def get_services() -> Services:
     return Services(
         embedder=factory.embedder(settings, spec=grid.embedding),
         store=factory.open_store(settings),
-        llm=factory.llm_client(settings, limits=grid.limits),
+        llm=_llm_or_none(settings, grid),
         embedding_model=grid.embedding.model,
         generator=grid.generator,
         judge=grid.judge,
@@ -152,6 +166,8 @@ def _judged(call: Callable[[], JudgeResult]) -> JudgeResult:
 
 
 def _ask(services: Services, ask: AskRequest) -> dict[str, Any]:
+    if services.llm is None:
+        raise RagbenchError("config_missing", "set LLM_BASE_URL and LLM_API_KEY")
     if ask.evaluate and services.judge is None:
         raise RagbenchError("config_missing", "evaluating needs a judge model")
     index = IndexConfig(

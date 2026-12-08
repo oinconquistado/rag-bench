@@ -50,13 +50,20 @@ def open_site_store(settings: Settings) -> SiteStore:
 def llm_client(
     settings: Settings, cache: Path = LLM_CACHE, limits: Limits | None = None
 ) -> LLMClient:
-    if not settings.llm_base_url:
-        raise MissingSetting("set LLM_BASE_URL to call a model")
-    # Local servers such as Ollama ignore the key; the SDK still needs a non-empty one.
-    key = settings.llm_api_key.get_secret_value() if settings.llm_api_key else "unused"
+    """Models are remote only (a hosted OpenAI-compatible API): its URL and key are required."""
+    missing = [
+        name
+        for name, value in (
+            ("LLM_BASE_URL", settings.llm_base_url),
+            ("LLM_API_KEY", settings.llm_api_key),
+        )
+        if not value
+    ]
+    if missing or settings.llm_base_url is None or settings.llm_api_key is None:
+        raise MissingSetting(f"set {' and '.join(missing)} to call a model")
     limits = limits or Limits()
     return LLMClient(
-        OpenAIChatBackend(settings.llm_base_url, key),
+        OpenAIChatBackend(settings.llm_base_url, settings.llm_api_key.get_secret_value()),
         cache,
         concurrency=limits.concurrency,
         requests_per_minute=limits.requests_per_minute,

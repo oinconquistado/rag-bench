@@ -79,3 +79,16 @@ def test_a_token_with_accents_is_compared_not_crashed(tmp_path: Path) -> None:
         "/", data={"question": "oi", "config": "400-0-2", "token": "senha-com-acentuação"}
     )
     assert right.status_code == 200
+
+
+def test_without_a_provider_key_the_pages_show_and_questions_are_refused(tmp_path: Path) -> None:
+    keyless = replace(services(tmp_path), llm=None)
+    app.dependency_overrides[get_services] = lambda: keyless
+    client = TestClient(app)
+    assert client.get("/").status_code == 200
+    refused = client.post("/ask", json=ASK, headers={"Authorization": f"Bearer {TOKEN}"})
+    assert refused.status_code == 400
+    assert refused.json() == {"error": "config_missing"}
+    form = client.post("/", data={"question": "oi", "config": "400-0-2", "token": TOKEN})
+    assert form.status_code == 200
+    assert "config_missing" in form.text
