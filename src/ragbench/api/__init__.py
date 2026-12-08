@@ -26,6 +26,7 @@ from ragbench.llm import LLMError
 from ragbench.metrics.judge import Judge, JudgeResult
 from ragbench.retrieval import retrieve
 from ragbench.runfiles import MANIFEST, SUMMARY, read_json
+from ragbench.store.base import ScoredChunk
 
 __all__ = ["Services", "app", "get_runs_dir", "get_services"]
 
@@ -92,32 +93,40 @@ def _judged(call: Callable[[], JudgeResult]) -> JudgeResult:
         return JudgeResult(None, error.code)
 
 
+def _retrieve(services: Services, ask: AskRequest) -> list[ScoredChunk]:
+    index = IndexConfig(
+        chunk_size=ask.chunk_size, overlap=ask.overlap, embedding_model=services.embedding_model
+    )
+    return retrieve(ask.question, index, services.embedder, services.store, ask.top_k)
+
+
+def _passages(hits: list[ScoredChunk]) -> list[dict[str, Any]]:
+    return [
+        {
+            "n": n,
+            "doc": h.chunk.doc_id,
+            "start": h.chunk.start,
+            "end": h.chunk.end,
+            "score": h.score,
+            "text": h.chunk.text,
+        }
+        for n, h in enumerate(hits, 1)
+    ]
+
+
 def _ask(services: Services, ask: AskRequest) -> dict[str, Any]:
     if services.llm is None:
         raise RagbenchError("config_missing", "set LLM_BASE_URL and LLM_API_KEY")
     if ask.evaluate and services.judge is None:
         raise RagbenchError("config_missing", "evaluating needs a judge model")
-    index = IndexConfig(
-        chunk_size=ask.chunk_size, overlap=ask.overlap, embedding_model=services.embedding_model
-    )
-    hits = retrieve(ask.question, index, services.embedder, services.store, ask.top_k)
+    hits = _retrieve(services, ask)
     answer = generate(ask.question, hits, services.llm, services.generator)
     body: dict[str, Any] = {
         "answer": answer.text,
         "citations": answer.citations,
         "model": answer.completion.model,
         "cached": answer.completion.cached,
-        "passages": [
-            {
-                "n": n,
-                "doc": h.chunk.doc_id,
-                "start": h.chunk.start,
-                "end": h.chunk.end,
-                "score": h.score,
-                "text": h.chunk.text,
-            }
-            for n, h in enumerate(hits, 1)
-        ],
+        "passages": _passages(hits),
         "evaluation": None,
     }
     if ask.evaluate and services.judge is not None:
@@ -180,6 +189,7 @@ def _page(services: Services, **view: Any) -> HTMLResponse:
     return HTMLResponse(
         page.render(
             choices=choices,
+            has_model=services.llm is not None,
             **({"question": "", "chosen": "", "result": None, "error": None} | view),
         )
     )
@@ -197,7 +207,9 @@ def playground_ask(
     services: ServicesDep,
     token: Annotated[str, Form()] = "",
 ) -> HTMLResponse:
-    authorize(services, token)
+    keyless = services.llm is None  # retrieval only: nothing to spend, nothing to protect
+    if not keyless:
+        authorize(services, token)
     view: dict[str, Any] = {"question": question, "chosen": config}
     choices = {f"{c}-{o}-{k}": (c, o, k) for c, o, k in services.configs}
     if config not in choices or not question.strip():
@@ -211,7 +223,11 @@ def playground_ask(
             top_k=top_k,
             evaluate=services.judge is not None,
         )
-        view["result"] = _ask(services, ask)
+        view["result"] = (
+            {"answer": None, "passages": _passages(_retrieve(services, ask))}
+            if keyless
+            else _ask(services, ask)
+        )
     except RagbenchError as error:
         view["error"] = error.code
     return _page(services, **view)

@@ -87,13 +87,14 @@ async def upload_measure(
     if not declared or declared > limits.max_bytes + FORM_ALLOWANCE:  # refused unread
         return _page(grid, limits, UploadRejected("upload_too_large"))
     form = await request.form(max_files=1, max_fields=2 * limits.max_questions + 2)
-    authorize(services, _text(form, "token"))
     questions = [
         AdhocQuestion(_text(form, f"q{n}"), _text(form, f"e{n}"))
         for n in range(1, limits.max_questions + 1)
         if _text(form, f"q{n}") or _text(form, f"e{n}")
     ]
     chosen = _text(form, "generate")
+    if chosen:  # only generating calls the model; measuring retrieval spends nothing
+        authorize(services, _text(form, "token"))
     view: dict[str, Any] = {"questions": questions, "chosen": chosen}
     file = form.get("file")
     try:

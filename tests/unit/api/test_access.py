@@ -81,14 +81,27 @@ def test_a_token_with_accents_is_compared_not_crashed(tmp_path: Path) -> None:
     assert right.status_code == 200
 
 
-def test_without_a_provider_key_the_pages_show_and_questions_are_refused(tmp_path: Path) -> None:
+def test_without_a_provider_key_the_api_refuses_and_the_playground_retrieves(
+    tmp_path: Path,
+) -> None:
     keyless = replace(services(tmp_path), llm=None)
     app.dependency_overrides[get_services] = lambda: keyless
     client = TestClient(app)
-    assert client.get("/").status_code == 200
     refused = client.post("/ask", json=ASK, headers={"Authorization": f"Bearer {TOKEN}"})
     assert refused.status_code == 400
     assert refused.json() == {"error": "config_missing"}
-    form = client.post("/", data={"question": "oi", "config": "400-0-2", "token": TOKEN})
+    page = client.get("/")
+    assert page.status_code == 200
+    assert 'name="token"' not in page.text  # nothing to protect: no model is called
+    assert "só os trechos recuperados" in page.text
+    form = client.post("/", data={"question": "posso desistir da compra?", "config": "400-0-2"})
     assert form.status_code == 200
-    assert "config_missing" in form.text
+    assert "Trechos recuperados" in form.text
+    assert "[1] cdc" in form.text
+    assert "<h2>Resposta</h2>" not in form.text
+    assert "precisam de uma chave" in form.text
+
+
+def test_with_a_provider_key_the_playground_asks_for_the_token(tmp_path: Path) -> None:
+    client, _ = client_for(tmp_path, TOKEN)
+    assert 'name="token"' in client.get("/").text
