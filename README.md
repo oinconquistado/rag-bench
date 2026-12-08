@@ -338,8 +338,8 @@ O projeto foi desenvolvido com um fluxo explícito, descrito em [`AGENTS.md`](AG
 **CI/CD no Railway** (ADR 0013; o GitHub Actions saiu porque a conta ficou bloqueada por cobrança):
 
 - **o build é o CI:** o estágio `check` do `Dockerfile` roda o gate T2; um commit vermelho falha o build e o deploy no ar continua;
-- **`api` e `eval`** vão ser implantados a cada push na `main` (por enquanto o deploy é manual, até a conta do Railway ter acesso ao repositório); a integração e o eval smoke rodam localmente (gate T3), e o `ragbench compare` vai à mão para o PR de promoção;
-- **`eval`** roda `ragbench eval-job` com um volume para `runs/` e caches: desligado até o dono definir um orçamento, que vale por execução (cada deploy, mudança de variável ou disparo do cron gasta até ele), retoma a grade execução a execução (agendamento cron do Railway) e publica no Postgres, para a API servir em `/site/`, só com `RAGBENCH_PUBLISH=on` e uma execução publicável.
+- **operação manual**, para gastar pouco do Railway: `api` e `eval` não estão ligados ao repositório e só mudam com `railway up`; a API dorme quando ociosa e acorda na próxima requisição; a integração e o eval smoke rodam localmente (gate T3), e o `ragbench compare` vai à mão para o PR de promoção;
+- **`eval`** roda `ragbench eval-job` com um volume para `runs/` e caches: desligado até o dono definir um orçamento, que vale por execução (cada deploy, mudança de variável ou disparo do cron gasta até ele), retoma a grade a cada execução, disparada à mão (`railway service redeploy --service eval`) e publica no Postgres, para a API servir em `/site/`, só com `RAGBENCH_PUBLISH=on` e uma execução publicável.
 
 ## Segurança
 
@@ -405,7 +405,7 @@ A especificação completa está em [`docs/SPEC.md`](docs/SPEC.md); cada área t
 - **Juiz LLM:** é um modelo avaliando outro. Sua concordância com humanos é medida (Fase 8), mas os rótulos de fidelidade cobrem só as afirmações que o juiz extraiu.
 - **Um corpus, um idioma, um chunker:** CDC em português, cortes por tamanho fixo. Chunker estrutural, busca híbrida, reranker e reescrita de consulta ficam para a v2.
 - **Plano gratuito:** a grade completa pode levar vários dias de cota; o job de avaliação no Railway ainda não rodou com modelo.
-- **Sem checagem em PR:** o Railway não comenta nem barra PRs; um merge na `main` é checado pelo próprio build, depois do fato.
+- **Sem checagem em PR nem deploy automático:** o Railway não comenta nem barra PRs, e o deploy é manual; o gate local e o do build são a checagem.
 
 ## Próximos passos
 
@@ -454,7 +454,8 @@ O código é distribuído sob a [licença MIT](LICENSE). O corpus de exemplo nã
 - API hospedada no Railway (só produção), fechada por `RAGBENCH_API_TOKEN`; `ragbench index-grid` constrói os índices da grade; `Dockerfile` da API.
 - README de vitrine do portfólio: destaques técnicos, arquitetura com diagramas, passo a passo da medição, referência da CLI e da API, arquivos de uma execução, engenharia e qualidade, segurança e índice dos ADRs.
 - Licença MIT para o código (`LICENSE`); o corpus mantém os próprios termos.
-- CI/CD do GitHub Actions removido (a conta bloqueada por cobrança recusava todo job); no lugar, no Railway: o gate T2 no build da imagem, deploy pela `main` (ligação pendente do acesso do Railway ao repositório), o serviço `eval` com `ragbench eval-job` (desligado até o dono definir orçamento) e o relatório publicado no Postgres e servido pela API em `/site/` (ADR 0013).
+- CI/CD do GitHub Actions removido (a conta bloqueada por cobrança recusava todo job); no lugar, no Railway: o gate T2 no build da imagem, deploy manual, o serviço `eval` com `ragbench eval-job` (desligado até o dono definir orçamento) e o relatório publicado no Postgres e servido pela API em `/site/` (ADR 0013).
+- Railway em operação manual: sem deploy automático nem agendamento; a API dorme quando ociosa e os índices são construídos uma vez por deploy (pré-deploy), para acordar rápido (ADR 0013).
 
 ## Measurement changelog
 
