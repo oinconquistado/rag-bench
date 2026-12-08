@@ -237,10 +237,28 @@ Tudo roda na sua máquina: não há servidor na nuvem e nada fica exposto na int
 
 | Quero... | Caminho | Preciso de |
 |---|---|---|
-| Abrir o playground, perguntar sobre o CDC e medir um documento meu | [A: Docker Compose](#caminho-a-docker-compose) | Docker e uma chave da Gemini API |
+| Abrir o playground, perguntar sobre o CDC e medir um documento meu | [A: Docker Compose](#caminho-a-docker-compose) | Docker; a chave da Gemini API é opcional ([sem chave](#sem-chave-o-que-já-funciona)) |
 | Rodar o benchmark, gerar o relatório ou mexer no código | [B: uv](#caminho-b-uv) | [uv](https://docs.astral.sh/uv/), Docker e uma chave da Gemini API |
 
-A chave da Gemini API é gratuita ([Google AI Studio](https://aistudio.google.com/)). No plano gratuito, o Google pode usar o conteúdo enviado para melhorar seus produtos; o corpus é legislação pública e o golden set não tem dados pessoais. Quem paga cada chamada é a sua chave: as telas e a CLI dizem o custo antes de gastar.
+### Sem chave: o que já funciona
+
+Dá para ver o RAG funcionando antes de criar qualquer conta: sem chave de modelo, nada é cobrado e nenhum token é pedido.
+
+- **Playground:** mostra os trechos que cada configuração recupera para a sua pergunta, com offsets e score. A resposta e as notas do juiz pedem uma chave.
+- **Medir um documento:** a recuperação (Recall@k, Hit@k e MRR em todas as configurações) funciona inteira; só gerar e julgar respostas pede chave.
+- **CLI:** `ragbench run experiments/grid.yaml --stage retrieval` mede a recuperação da grade sem chamar modelo.
+
+Se você só quer isso, pule o `.env` e vá direto para o [caminho A](#caminho-a-docker-compose).
+
+### A chave gratuita da Gemini API
+
+A chave é sua e fica só na sua máquina: o repositório não traz chave nenhuma, porque uma chave publicada no GitHub é copiada por robôs em minutos.
+
+1. Abra o [Google AI Studio](https://aistudio.google.com/apikey) e entre com uma conta Google.
+2. Clique em **Create API key** (Criar chave de API). Se pedir, aceite os termos e escolha ou crie um projeto.
+3. Copie a chave (começa com `AIza`) e cole em `LLM_API_KEY` no `.env` (abaixo).
+
+Não precisa de cartão. O plano gratuito tem limite de chamadas por minuto e por dia; se aparecer `llm_rate_limited`, espere um pouco e repita. No plano gratuito, o Google pode usar o conteúdo enviado para melhorar seus produtos; o corpus é legislação pública e o golden set não tem dados pessoais. As telas e a CLI dizem quantas chamadas vão fazer antes de gastar.
 
 ### O arquivo `.env` (os dois caminhos)
 
@@ -259,7 +277,9 @@ JUDGE_MODEL=gemini-3.8-flash
 RAGBENCH_API_TOKEN=<uma senha que você inventa>
 ```
 
-**O token de acesso** é uma senha sua, não da Gemini. As telas pedem esse valor no campo "Token de acesso" antes de qualquer pergunta que chame o modelo; sem ele configurado, a API recusa todas (`access_denied`), então nunca gasta a chave por engano. A API só aceita conexões da própria máquina e recusa pedidos vindos de outro site (403), para que uma página aberta no navegador não use a sua chave.
+O `.env` nunca vai para o git (está no `.gitignore`).
+
+**O token de acesso** é uma senha sua, não da Gemini. Com uma chave configurada, as telas pedem esse valor no campo "Token de acesso" antes de qualquer pergunta que chame o modelo; sem o token configurado, a API recusa todas (`access_denied`), então nunca gasta a chave por engano. O que não chama modelo (os trechos recuperados, a medição de recuperação) não pede token. A API só aceita conexões da própria máquina e recusa pedidos vindos de outro site (403), para que uma página aberta no navegador não use a sua chave.
 
 ### Caminho A: Docker Compose
 
@@ -271,8 +291,8 @@ docker compose --profile app up --build
 
 Na primeira vez, o Docker constrói a imagem (alguns minutos: instala as dependências e baixa o modelo de embeddings e5) e a API indexa o CDC nas configurações da grade, sem chamar modelo. Quando o log mostrar `Uvicorn running`, abra **http://localhost:8000**.
 
-- **Playground (`/`):** escreva uma pergunta sobre o Código de Defesa do Consumidor, escolha a configuração (`tamanho-sobreposição-top_k`, por exemplo `500-0-3`), digite o token e clique em Perguntar. Aparecem a resposta com citações, os trechos recuperados com offsets e score, e as notas do juiz (abstenção e fidelidade). Cada pergunta nova faz cerca de 3 chamadas; repetidas saem do cache.
-- **Medir um documento seu (`/upload`):** envie um `.md`, `.txt` ou `.html` (até 50 KB) e até 5 perguntas, cada uma com o trecho do documento que a responde. A recuperação é medida em todas as configurações, sem custo; gerar e julgar respostas é opcional e mostra o custo antes. O documento não é guardado.
+- **Playground (`/`):** escreva uma pergunta sobre o Código de Defesa do Consumidor, escolha a configuração (`tamanho-sobreposição-top_k`, por exemplo `500-0-3`), digite o token e clique em Perguntar. Aparecem a resposta com citações, os trechos recuperados com offsets e score, e as notas do juiz (abstenção e fidelidade). Cada pergunta nova faz cerca de 3 chamadas; repetidas saem do cache. Sem chave, aparecem só os trechos, sem token.
+- **Medir um documento seu (`/upload`):** envie um `.md`, `.txt` ou `.html` (até 50 KB) e até 5 perguntas, cada uma com o trecho do documento que a responde. A recuperação é medida em todas as configurações, sem custo e sem token; gerar e julgar respostas é opcional, pede o token e mostra o custo antes. O documento não é guardado.
 - **Parar:** `Ctrl+C`, ou `docker compose --profile app down`. Índices e caches ficam em volumes do Docker e a próxima subida é rápida; `docker compose --profile app down -v` apaga tudo.
 
 ### Caminho B: uv
@@ -325,7 +345,7 @@ Códigos de saída do `run`: 0 completa, 3 parou no orçamento (`budget_reached`
 | `GET /upload`, `POST /upload` | Medir um documento seu: envie um `.md`, `.txt` ou `.html` (até 50 KB) com até 5 perguntas e as evidências copiadas do texto; recuperação em todas as configurações, sem custo, e geração com juiz na configuração escolhida. Nada é guardado nem entra no relatório (ADR 0014) |
 | `GET /static/{nome}` | As fontes e o script de tema das páginas, empacotados no app; só nomes exatos `.woff2` e `.js` (ADR 0015) |
 
-As rotas que chamam modelo exigem `RAGBENCH_API_TOKEN` (`Authorization: Bearer`, ou o campo do formulário) e recusam com 401 **antes** de qualquer chamada; requisições de outro site são recusadas com 403, para que uma página aberta no navegador não gaste a chave. A saída do modelo é renderizada como texto escapado, nunca como HTML. No caminho A a API roda num contêiner, mas a porta é publicada só em 127.0.0.1: ninguém na sua rede a alcança (ADR 0016).
+As rotas que chamam modelo exigem `RAGBENCH_API_TOKEN` (`Authorization: Bearer`, ou o campo do formulário) e recusam com 401 **antes** de qualquer chamada; o que não chama modelo (o playground sem chave, a recuperação do upload) não pede token; requisições de outro site são recusadas com 403, para que uma página aberta no navegador não gaste a chave. A saída do modelo é renderizada como texto escapado, nunca como HTML. No caminho A a API roda num contêiner, mas a porta é publicada só em 127.0.0.1: ninguém na sua rede a alcança (ADR 0016).
 
 ## Arquivos de uma execução
 
@@ -497,6 +517,7 @@ O código é distribuído sob a [licença MIT](LICENSE). O corpus de exemplo nã
 - Modelos só remotos: sem suporte a LLM local; `LLM_BASE_URL` e `LLM_API_KEY` são obrigatórias para chamar um modelo, e a API sem a chave mostra as páginas e recusa perguntas com `config_missing`.
 - Visual do playground e de `/upload` refeito a partir do design no canvas: paleta clara e escura, fontes do design (Montserrat, IBM Plex, Lora) empacotadas e servidas pela própria API em `/static/`, e chave de tema com ícones Tabler que lembra a escolha no navegador (ADR 0015).
 - Só local (ADR 0016): o projeto saiu do Railway e roda na máquina de quem testa. `docker compose --profile app up --build` sobe o Postgres e a API em http://localhost:8000; saem `ragbench eval-job`, o relatório servido em `/site/` e o gate no build da imagem. README com os dois caminhos (Docker Compose e uv) e o token de acesso explicado.
+- Sem chave, o projeto já mostra o RAG funcionando: o playground exibe os trechos recuperados e o upload mede a recuperação, sem token; o token passa a proteger só o que chama o modelo. README com o passo a passo da chave gratuita da Gemini.
 
 ## Measurement changelog
 
