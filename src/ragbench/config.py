@@ -31,6 +31,9 @@ class Settings(BaseSettings):
     # it publishes the report only when the owner also turns publishing on (ADR 0013).
     ragbench_eval_max_calls: int | None = Field(default=None, gt=0)
     ragbench_publish: Literal["on", "off"] = "off"
+    # The upload page (ADR 0014): the largest document accepted and how many questions.
+    ragbench_upload_max_bytes: int = Field(default=50_000, gt=0)
+    ragbench_upload_max_questions: int = Field(default=5, gt=0)
     gen_model: str | None = None
     judge_model: str | None = None
     embed_provider: EmbedProvider = "local"

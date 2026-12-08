@@ -10,6 +10,7 @@ ErrorCode = Literal[
     "cross_site_refused",
     "db_target_refused",
     "db_unreachable",
+    "evidence_not_found",
     "index_missing",
     "golden_empty",
     "index_stale",
@@ -30,6 +31,8 @@ ErrorCode = Literal[
     "run_not_found",
     "sample_test_split",
     "site_not_found",
+    "upload_invalid",
+    "upload_too_large",
 ]
 
 

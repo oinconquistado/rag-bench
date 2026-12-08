@@ -4,7 +4,7 @@ Decision record: `docs/adr/0001-normalisation-and-fixed-chunking.md`.
 
 ## Documents (`ragbench.ingest`)
 
-`load_corpus(root)` reads every `.md`, `.txt`, `.html`/`.htm` file under `root` (recursively, UTF-8) into `Document(doc_id, text, source, metadata)`, sorted by `doc_id`. `doc_id` is the path relative to the root without its extension (`cdc`, `sub/x`); `source` keeps the extension; `metadata["format"]` is `md`, `txt` or `html`. `SOURCES.md` is the corpus manifest and is skipped; other extensions are ignored.
+`load_corpus(root)` reads every `.md`, `.txt`, `.html`/`.htm` file under `root` (recursively, UTF-8) into `Document(doc_id, text, source, metadata)`, sorted by `doc_id`. `doc_id` is the path relative to the root without its extension (`cdc`, `sub/x`); `source` keeps the extension; `metadata["format"]` is `md`, `txt` or `html`. `SOURCES.md` is the corpus manifest and is skipped; other extensions are ignored. `document_from_text(doc_id, raw, fmt, source)` is the one path from raw text to a `Document`, shared by `load_document` and the upload page (ADR 0014).
 
 Normalisation (`normalize`), applied to every format: NFC, `\n` line ends, tabs and nbsp to spaces, no trailing spaces, at most one blank line, stripped. HTML first becomes its visible text (no `head`, `script`, `style`, `title`), one paragraph per block element, whitespace inside a paragraph collapsed.
 

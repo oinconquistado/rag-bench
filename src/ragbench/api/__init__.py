@@ -5,102 +5,40 @@ into an error code, never a provider's text. Model output is returned as data an
 form playground renders it as escaped text.
 """
 
-import hmac
 import re
 from collections.abc import Callable
-from dataclasses import dataclass
-from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Any
 
 from fastapi import Depends, FastAPI, Form, Header, Request
 from fastapi.responses import HTMLResponse, JSONResponse
-from jinja2 import Environment, PackageLoader, StrictUndefined
-from pydantic import BaseModel, Field, SecretStr, model_validator
+from pydantic import BaseModel, Field, model_validator
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 from starlette.responses import Response
 
-from ragbench import factory
+from ragbench.api.deps import STATUS, Services, ServicesDep, authorize, get_services, templates
 from ragbench.api.site import router as site_router
-from ragbench.config import (
-    GeneratorConfig,
-    GridConfig,
-    IndexConfig,
-    JudgeConfig,
-    Settings,
-    load_grid,
-)
-from ragbench.embeddings import CachedEmbedder
+from ragbench.api.upload import router as upload_router
+from ragbench.config import IndexConfig
 from ragbench.errors import RagbenchError
 from ragbench.generate import generate
-from ragbench.llm import LLMClient, LLMError
+from ragbench.llm import LLMError
 from ragbench.metrics.judge import Judge, JudgeResult
 from ragbench.retrieval import retrieve
 from ragbench.runfiles import MANIFEST, SUMMARY, read_json
-from ragbench.store.base import VectorStore
 
-GRID = Path("experiments/grid.yaml")
+__all__ = ["Services", "app", "get_runs_dir", "get_services"]
+
 RUN_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]*$")
-STATUS = {
-    "access_denied": 401,
-    "config_missing": 400,
-    "index_missing": 409,
-    "index_stale": 409,
-    "run_not_found": 404,
-    "site_not_found": 404,
-    "db_unreachable": 503,
-    "db_target_refused": 503,
-}
-
-
-@dataclass(frozen=True)
-class Services:
-    embedder: CachedEmbedder
-    store: VectorStore
-    llm: LLMClient | None  # none until the owner sets the provider key: model routes refuse
-    embedding_model: str
-    generator: GeneratorConfig
-    judge: JudgeConfig | None
-    configs: tuple[tuple[int, int, int], ...] = ()  # (chunk_size, overlap, top_k) offered
-    api_token: SecretStr | None = None  # none configured: every model route is refused
-
-
-def _llm_or_none(settings: Settings, grid: GridConfig) -> LLMClient | None:
-    try:
-        return factory.llm_client(settings, limits=grid.limits)
-    except factory.MissingSetting:
-        return None
-
-
-@lru_cache(maxsize=1)
-def get_services() -> Services:
-    settings, grid = Settings(), load_grid(GRID)
-    return Services(
-        embedder=factory.embedder(settings, spec=grid.embedding),
-        store=factory.open_store(settings),
-        llm=_llm_or_none(settings, grid),
-        embedding_model=grid.embedding.model,
-        generator=grid.generator,
-        judge=grid.judge,
-        api_token=settings.ragbench_api_token,
-        configs=tuple(
-            sorted({(c.index.chunk_size, c.index.overlap, c.top_k) for c in grid.run_configs()})
-        ),
-    )
 
 
 def get_runs_dir() -> Path:
     return Path("runs")
 
 
-ServicesDep = Annotated[Services, Depends(get_services)]
 app = FastAPI(title="rag-bench", version="0.1.0")
 app.include_router(site_router)
-templates = Environment(
-    loader=PackageLoader("ragbench.api", "templates"),
-    autoescape=True,
-    undefined=StrictUndefined,
-)
+app.include_router(upload_router)
 
 
 SAME_SITE = {"same-origin", "none"}  # Sec-Fetch-Site values a foreign page cannot send
@@ -144,17 +82,6 @@ class AskRequest(BaseModel):
         if self.overlap >= self.chunk_size:
             raise ValueError("overlap must be smaller than chunk_size")
         return self
-
-
-def _authorize(services: Services, presented: str | None) -> None:
-    """Closed by default: a request reaches the model only with the configured token."""
-    expected = services.api_token.get_secret_value() if services.api_token else ""
-    if (
-        not expected
-        or not presented
-        or not hmac.compare_digest(presented.encode(), expected.encode())
-    ):
-        raise RagbenchError("access_denied")
 
 
 def _judged(call: Callable[[], JudgeResult]) -> JudgeResult:
@@ -216,7 +143,7 @@ def ask(
     authorization: Annotated[str | None, Header()] = None,
 ) -> dict[str, Any]:
     scheme, _, token = (authorization or "").partition(" ")
-    _authorize(services, token if scheme == "Bearer" else None)
+    authorize(services, token if scheme == "Bearer" else None)
     return _ask(services, request)
 
 
@@ -270,7 +197,7 @@ def playground_ask(
     services: ServicesDep,
     token: Annotated[str, Form()] = "",
 ) -> HTMLResponse:
-    _authorize(services, token)
+    authorize(services, token)
     view: dict[str, Any] = {"question": question, "chosen": config}
     choices = {f"{c}-{o}-{k}": (c, o, k) for c, o, k in services.configs}
     if config not in choices or not question.strip():

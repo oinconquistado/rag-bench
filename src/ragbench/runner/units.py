@@ -103,9 +103,9 @@ def evaluate_unit(
     completion = answer.completion
     abstention = _judged(lambda: judge.abstained(answer.text))
     faithfulness = _judged(lambda: judge.faithfulness(answer.text, hits))
-    coverage = (
+    coverage = (  # an uploaded document's questions carry no key points (ADR 0014)
         _judged(lambda: judge.coverage(answer.text, question.key_points))
-        if question.answerable
+        if question.answerable and question.key_points
         else None
     )
     abstained = None if abstention.score is None else abstention.score == 1.0
