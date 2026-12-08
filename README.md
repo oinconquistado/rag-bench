@@ -17,7 +17,7 @@ O rag-bench faz parte do meu **portfólio** ([@oinconquistado](https://github.co
 
 1. **O ciclo completo de RAG**, da ingestão à resposta citada: normalização, chunking com offsets, embeddings locais, pgvector com HNSW, geração com citação e abstenção, API e playground.
 2. **Avaliação rigorosa, inclusive do avaliador:** métricas de recuperação determinísticas, juízes LLM com saída validada, intervalos por bootstrap, comparação pareada e a concordância do juiz com rótulos humanos cegos (κ de Cohen).
-3. **Engenharia que protege o número:** cada regra de integridade da medição vira um teste estático; cada decisão vira um ADR; nenhuma execução paga começa sem dizer quanto vai custar.
+3. **Engenharia que protege o número:** fronteiras entre módulos, saídas HTML e workflows são vigiadas por testes estáticos; as regras da medição, por testes unitários e de propriedade e por um gate que exige subir a `METRICS_VERSION`; cada decisão vira um ADR; nenhuma execução paga começa sem dizer quanto vai custar.
 
 O README é propositalmente técnico: é a vitrine do projeto. Se você só quer rodar, pule para [Início rápido](#início-rápido).
 
@@ -41,6 +41,7 @@ O README é propositalmente técnico: é a vitrine do projeto. Se você só quer
 - [Próximos passos](#próximos-passos)
 - [In English](#in-english)
 - [Desenvolvimento](#desenvolvimento)
+- [Changelog](#changelog), [Measurement changelog](#measurement-changelog) e [Lessons learned](#lessons-learned)
 
 ## O problema
 
@@ -75,14 +76,14 @@ flowchart LR
     D --> E[(pgvector<br/>HNSW cosseno)]
     G[Golden set<br/>pergunta + evidência] --> H[Evidência localizada<br/>início e fim]
     E --> I[Recuperação top-k]
-    I --> J[Métricas de recuperação<br/>Recall@k, Hit@k, MRR]
+    I --> J["Métricas de recuperação<br/>Recall@k, Hit@k, MRR"]
     H --> J
     I --> K[Geração com citações<br/>e abstenção]
     K --> L[Juízes LLM<br/>fidelidade, cobertura, abstenção]
     J --> M[Bootstrap e<br/>comparação pareada]
     L --> M
-    M --> N[Arquivos da execução<br/>runs/id]
-    N --> O[Relatório estático<br/>site/]
+    M --> N["Arquivos da execução<br/>runs/id"]
+    N --> O["Relatório estático<br/>site/"]
 ```
 
 As dependências entre módulos apontam num sentido só, e o relatório lê **apenas arquivos**: qualquer execução pode ser renderizada de novo, offline.
@@ -148,6 +149,10 @@ Cada pergunta traz resposta esperada, pontos-chave (para o juiz de cobertura) e 
   question: "Comprei um celular pela internet e me arrependi. Posso devolver?"
   category: factual
   answerable: true
+  expected_answer: >
+    Sim, quando a contratação ocorre fora do estabelecimento comercial (a lei cita
+    especialmente telefone ou domicílio), o consumidor pode desistir do contrato no
+    prazo de 7 dias, contados da assinatura ou do recebimento do produto.
   key_points:
     - "prazo de 7 dias para desistir"
     - "contado da assinatura ou do recebimento do produto"
@@ -324,7 +329,7 @@ O projeto foi desenvolvido com um fluxo explícito, descrito em [`AGENTS.md`](AG
 - `report` não importa runner, cliente LLM nem banco;
 - `psycopg` só em `store/pgvector.py`; SDK da OpenAI só em `llm.py` e `embeddings.py`;
 - `|safe` e `Markup` só nos lugares permitidos (hoje, nenhum);
-- workflows com ações fixadas por SHA, permissões mínimas por job, sem `pull_request_target`, Pages só atrás de um ambiente com aprovação.
+- workflows com ações fixadas por SHA, permissões mínimas por job, sem `pull_request_target`, Pages só pelo ambiente `github-pages`.
 
 **CI/CD** (GitHub Actions, construídos e verificados estaticamente; ainda não rodaram):
 
@@ -411,7 +416,7 @@ rag-bench is a portfolio project: a measuring stick for retrieval-augmented gene
 - **Retrieval** is scored deterministically (Evidence Recall@k, Hit@k, MRR) by character-offset overlap with human-located evidence; no model involved.
 - **Answers** are scored by LLM judges (faithfulness, key-point coverage, abstention) that answer Pydantic-validated JSON, use a model other than the generator, and are themselves checked against blind human labels (agreement and Cohen's kappa).
 - **Configurations** (chunk size, overlap, top-k) run in a two-stage grid: retrieval for all, generation and judging for a shortlist chosen on `dev` and measured on `test`. Every mean carries a 95% bootstrap interval; a difference whose paired interval includes zero is reported as a tie.
-- **Engineering:** one OpenAI-compatible client (content-addressed cache, bounded retries, budget, circuit breaker, error codes), pgvector with HNSW, a resumable runner with immutable run files, a static no-JavaScript report, a token-gated FastAPI playground, tiered quality gates, and static guards that turn each measurement rule into a failing test.
+- **Engineering:** one OpenAI-compatible client (content-addressed cache, bounded retries, budget, circuit breaker, error codes), pgvector with HNSW, a resumable runner with immutable run files, a static no-JavaScript report, a token-gated FastAPI playground, tiered quality gates, static guards on module boundaries, HTML sinks and workflows, and a gate that refuses a measurement change without a `METRICS_VERSION` bump.
 
 No results are published yet: the golden set awaits human review. Run it with `uv sync`, `docker compose up -d` and `uv run ragbench run experiments/grid.yaml`; see "Início rápido" above. A technical demo, not legal advice.
 
