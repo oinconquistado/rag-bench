@@ -12,7 +12,7 @@ One vocabulary: `ErrorCode` lists every code (`config_missing`, `db_target_refus
 
 ## Settings and wiring
 
-`Settings` reads `LLM_BASE_URL`, `LLM_API_KEY` (secret), `GEN_MODEL`, `JUDGE_MODEL` (refused when equal to the generator), all optional so indexing needs none. `factory.llm_client(settings)` fails with `config_missing` naming the absent variables: models are remote only, so both `LLM_BASE_URL` and `LLM_API_KEY` are required (no local LLM, no placeholder key). Current provider: Gemini API free tier, generator `gemini-3.5-flash-lite`, judge `gemini-3.8-flash` (ADR 0005).
+`Settings` reads `LLM_BASE_URL`, `LLM_API_KEY` (secret), `GEN_MODEL`, `JUDGE_MODEL` (refused when equal to the generator), all optional so indexing needs none. `factory.llm_client(settings)` fails with `config_missing` naming the absent variables: both `LLM_BASE_URL` and `LLM_API_KEY` are required. The benchmark's provider: Gemini API free tier, generator `gemini-3.5-flash-lite`, judge `gemini-3.8-flash` (ADR 0005). Local models for the pages (ADR 0017): Ollama at `http://ollama:11434/v1` (Compose) or `http://localhost:11434/v1`, any non-empty key, `GEN_MODEL=qwen2.5:3b`, `JUDGE_MODEL=gemma3:4b`.
 
 ## Prompts (`src/ragbench/prompts/`)
 

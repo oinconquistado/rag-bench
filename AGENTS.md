@@ -235,7 +235,7 @@ report    →  (run files only)
 | Language | Python 3.12, `uv` (lockfile versioned) |
 | Interfaces | Typer (CLI), FastAPI + Uvicorn (API), Pydantic v2 + pydantic-settings |
 | Retrieval | sentence-transformers (`intfloat/multilingual-e5-small`), PostgreSQL 17 + pgvector (HNSW, cosine), `psycopg` 3 |
-| Models | Remote only, one OpenAI-compatible client: Gemini API (default, ADR 0005) or OpenAI by `base_url`; no local LLM |
+| Models | One OpenAI-compatible client: Gemini API for the benchmark (ADR 0005); local Ollama for the pages (`--profile ollama-gpu`, ADR 0017), by `base_url` |
 | Report | Jinja2 (autoescape), static HTML, inline SVG charts (no JavaScript) |
 | Quality | ruff, mypy (strict), pytest, pytest-testmon, pytest-cov, hypothesis, pip-audit |
 | Infra | Docker Compose, local only (ADR 0016): `docker compose up -d` the database, `--profile app` also the API on 127.0.0.1:8000; no cloud, no CI |
