@@ -1,8 +1,46 @@
 # rag-bench
 
-Uma régua para RAG: não basta o chatbot responder, é preciso provar com número que a resposta veio do documento, que o trecho certo foi recuperado e qual configuração funciona melhor, com intervalo de confiança.
+**Uma régua para RAG.** Não basta o chatbot responder: é preciso provar com número que a resposta veio do documento, que o trecho certo foi recuperado e qual configuração funciona melhor, sempre com intervalo de confiança.
+
+![Python 3.12](https://img.shields.io/badge/python-3.12-3776AB?logo=python&logoColor=white)
+![uv](https://img.shields.io/badge/deps-uv-DE5FE9)
+![PostgreSQL 17 + pgvector](https://img.shields.io/badge/PostgreSQL%2017-pgvector-4169E1?logo=postgresql&logoColor=white)
+![FastAPI](https://img.shields.io/badge/API-FastAPI-009688?logo=fastapi&logoColor=white)
+![mypy strict](https://img.shields.io/badge/mypy-strict-2A6DB2)
+![ruff](https://img.shields.io/badge/lint-ruff-D7FF64)
 
 > **Aviso:** demonstração técnica. O corpus de exemplo (Código de Defesa do Consumidor) é usado só para avaliar recuperação e respostas; nada aqui é orientação jurídica.
+
+## Sobre este projeto
+
+O rag-bench faz parte do meu **portfólio** ([@oinconquistado](https://github.com/oinconquistado)). Foi construído para mostrar, em código que roda, três coisas que costumam faltar em projetos de RAG:
+
+1. **O ciclo completo de RAG**, da ingestão à resposta citada: normalização, chunking com offsets, embeddings locais, pgvector com HNSW, geração com citação e abstenção, API e playground.
+2. **Avaliação rigorosa, inclusive do avaliador:** métricas de recuperação determinísticas, juízes LLM com saída validada, intervalos por bootstrap, comparação pareada e a concordância do juiz com rótulos humanos cegos (κ de Cohen).
+3. **Engenharia que protege o número:** cada regra de integridade da medição vira um teste estático; cada decisão vira um ADR; nenhuma execução paga começa sem dizer quanto vai custar.
+
+O README é propositalmente técnico: é a vitrine do projeto. Se você só quer rodar, pule para [Início rápido](#início-rápido).
+
+## Sumário
+
+- [O problema](#o-problema)
+- [Destaques técnicos](#destaques-técnicos)
+- [Arquitetura](#arquitetura)
+- [Como funciona, passo a passo](#como-funciona-passo-a-passo)
+- [Resultados](#resultados)
+- [Início rápido](#início-rápido)
+- [Referência da CLI](#referência-da-cli)
+- [API e playground](#api-e-playground)
+- [Arquivos de uma execução](#arquivos-de-uma-execução)
+- [Regras da medição](#regras-da-medição)
+- [Engenharia e qualidade](#engenharia-e-qualidade)
+- [Segurança](#segurança)
+- [Estrutura do repositório](#estrutura-do-repositório)
+- [Documentação e decisões](#documentação-e-decisões)
+- [Limitações](#limitações)
+- [Próximos passos](#próximos-passos)
+- [In English](#in-english)
+- [Desenvolvimento](#desenvolvimento)
 
 ## O problema
 
@@ -10,16 +48,169 @@ Num RAG comum, ninguém sabe dizer se a resposta veio do documento ou foi alucin
 
 O caso de uso é um **chatbot de atendimento em português**, como os que vão para o WhatsApp e a central de ajuda: por isso o conjunto de perguntas tem perguntas coloquiais, com erro de digitação, e perguntas que o bot **deve se recusar a responder**.
 
-## Como funciona
+## Destaques técnicos
 
-1. **Corpus** público (o CDC, `data/corpus/`), normalizado e cortado em trechos com offsets (`doc.text[início:fim] == trecho`).
-2. **Embeddings** locais (`intfloat/multilingual-e5-small`) em **pgvector** (HNSW, cosseno), com cache por conteúdo.
-3. **Golden set** (`data/golden/cdc.yaml`): pergunta, resposta esperada, pontos-chave e a evidência citada literalmente no corpus; categorias factual, multi-trecho, coloquial e não respondível; splits `dev` (ajuste) e `test` (números publicados). Só perguntas revisadas por um humano entram na medição.
-4. **Recuperação** medida sem modelo: Recall@k, Hit@k e MRR, por sobreposição de offsets com a evidência.
-5. **Geração** com citação dos trechos e frase fixa de abstenção; **juízes LLM** (um modelo diferente do gerador) medem fidelidade, cobertura dos pontos-chave e abstenção, sempre em JSON validado.
-6. **Grade em dois estágios:** todas as configurações (tamanho do trecho × sobreposição × top-k) passam pela recuperação; as melhores no `dev` passam pela geração e pelos juízes no `test`.
-7. **Estatística:** IC de 95% por bootstrap em toda média; a 1ª e a 2ª colocadas são comparadas de forma pareada e, se o intervalo da diferença incluir zero, o resultado é **"empate técnico"**, nunca "venceu". Erros contam à parte, nunca como zero.
-8. **Relatório** estático (`site/`): resumo, qualidade por configuração com barras de erro, Pareto qualidade × custo, quebra por categoria, divergências entre as duas melhores com a evidência destacada, confiabilidade do juiz, manifesto e um playground com todas as respostas.
+| Área | O que foi feito |
+|---|---|
+| **Chunking** | `FixedChunker` que corta na fronteira mais forte (parágrafo, linha, pontuação, espaço) e garante `doc.text[início:fim] == trecho` para todo trecho, verificado por teste de propriedade (`hypothesis`). |
+| **Evidência por offsets** | O golden set cita a evidência literalmente; ela é localizada no corpus normalizado e vira um intervalo de caracteres. A recuperação é medida por **sobreposição de offsets**, sem modelo nenhum. |
+| **Recuperação** | e5 multilíngue local (`intfloat/multilingual-e5-small`, com os prefixos `query:` / `passage:`), PostgreSQL 17 + pgvector com HNSW por cosseno (`ef_search = 400`), uma tabela `rb_*` por configuração de índice. |
+| **Um cliente LLM só** | `LLMClient` compatível com OpenAI: cache por sha256 da requisição, retries com backoff exponencial e `Retry-After`, semáforo de concorrência, coalescência de requisições idênticas, ritmo por RPM, orçamento de chamadas e erros como **códigos** (nunca o texto do provedor). Trocar de provedor é trocar `base_url`. |
+| **Juízes LLM** | Fidelidade (afirmações atômicas sustentadas pelos trechos), cobertura (pontos-chave) e abstenção, sempre em **JSON validado por Pydantic**; até duas novas tentativas e depois `judge_invalid_json`, que fica no denominador. O juiz nunca é o gerador. |
+| **Estatística** | IC de 95% por bootstrap (1000 reamostragens, semente fixa) em toda média; comparação **pareada** da 1ª com a 2ª colocada: se o intervalo da diferença inclui zero, o relatório escreve "empate técnico". |
+| **Validar o avaliador** | Amostra cega de decisões do juiz para rótulo humano; concordância e κ de Cohen por tipo de decisão, com IC por reamostragem de perguntas. |
+| **Runner** | Grade em dois estágios, estimativa de custo antes de começar, orçamento aplicado chamada a chamada, disjuntor para provedor que falha, retomada idempotente e manifesto com hashes da medição. |
+| **Reprodutibilidade** | Temperatura 0, sementes fixas, entradas ordenadas, caches endereçados por conteúdo: duas execuções sobre o mesmo cache geram `summary.json` idênticos byte a byte. |
+| **Relatório** | Site estático com Jinja2 (autoescape) e gráficos em **SVG inline, sem JavaScript**, CSP `default-src 'none'`; abre direto do disco. |
+
+## Arquitetura
+
+O pipeline, do corpus ao relatório:
+
+```mermaid
+flowchart LR
+    A[Corpus<br/>.md .txt .html] --> B[Normalização<br/>NFC, espaços]
+    B --> C[FixedChunker<br/>trechos com offsets]
+    C --> D[Embeddings e5<br/>cache SQLite]
+    D --> E[(pgvector<br/>HNSW cosseno)]
+    G[Golden set<br/>pergunta + evidência] --> H[Evidência localizada<br/>início e fim]
+    E --> I[Recuperação top-k]
+    I --> J[Métricas de recuperação<br/>Recall@k, Hit@k, MRR]
+    H --> J
+    I --> K[Geração com citações<br/>e abstenção]
+    K --> L[Juízes LLM<br/>fidelidade, cobertura, abstenção]
+    J --> M[Bootstrap e<br/>comparação pareada]
+    L --> M
+    M --> N[Arquivos da execução<br/>runs/id]
+    N --> O[Relatório estático<br/>site/]
+```
+
+As dependências entre módulos apontam num sentido só, e o relatório lê **apenas arquivos**: qualquer execução pode ser renderizada de novo, offline.
+
+```
+cli, api  →  runner  →  generate, metrics, retrieval  →  llm, embeddings, store  →  config
+report    →  (run files only)
+```
+
+| Módulo | Responsabilidade |
+|---|---|
+| `config` | `Settings` (env) e os modelos YAML (grade, configuração de índice, golden set) |
+| `ingest`, `chunking` | Documentos e trechos com offsets; puros, sem IO além de ler o corpus |
+| `embeddings` | Protocolo `Embedder`, e5 local e API compatível com OpenAI, cache de embeddings |
+| `store` | Protocolo `VectorStore`, pgvector e em memória, guard do banco |
+| `llm`, `prompts` | O único cliente LLM e os prompts como arquivos versionados |
+| `generate`, `retrieval` | Responder uma pergunta a partir de uma configuração de índice |
+| `golden` | Carregar, validar e localizar evidências |
+| `metrics` | `retrieval` (pura), `judge` (via `LLMClient`), `stats` (pura), agregação e nota de qualidade |
+| `runner` | A grade, a retomada, o manifesto e os arquivos da execução |
+| `labels` | Amostras cegas para rótulo humano e a concordância juiz × humano |
+| `report` | Site estático e `summary.md` a partir dos arquivos da execução |
+| `api`, `cli` | Pontos de entrada: interpretam, chamam, imprimem |
+
+Essas fronteiras são **testadas**, não só desenhadas: um guard falha se `report` importar o runner, o cliente LLM ou o banco; outro falha se `psycopg` aparecer fora de `store/pgvector.py` ou o SDK da OpenAI fora de `llm.py` e `embeddings.py`.
+
+## Como funciona, passo a passo
+
+### 1. Corpus e chunking
+
+O corpus de exemplo é o **Código de Defesa do Consumidor** (Lei 8.078/1990), texto compilado do planalto.gov.br, ~83 mil caracteres, com origem, data de coleta, licença e o passo a passo da limpeza em [`data/corpus/SOURCES.md`](data/corpus/SOURCES.md). Texto de lei não tem proteção de direito autoral (Lei 9.610/98, art. 8º, IV), então pode ser versionado. O código aceita qualquer corpus `.md`, `.txt` ou `.html`.
+
+A normalização é a mesma para todo formato (NFC, `\n`, sem espaços sobrando, no máximo uma linha em branco). O `FixedChunker(size, overlap)` corta até `size` caracteres, preferindo terminar na fronteira mais forte da metade final da janela, e começa o trecho seguinte exatamente `overlap` antes do fim do anterior. Saída real de `uv run ragbench ingest --dry-run`:
+
+```text
+documents: 1
+characters: 83011
+size=500 overlap=0: 205 chunks
+size=500 overlap=200: 364 chunks
+size=1000 overlap=0: 95 chunks
+size=1000 overlap=200: 124 chunks
+```
+
+### 2. Embeddings e índice
+
+Embeddings locais e gratuitos com `intfloat/multilingual-e5-small` (bom em português e determinístico), num cache SQLite por (modelo, tipo, sha256 do texto): indexar de novo não recalcula nada. Cada configuração de índice vira uma tabela `rb_<chunker>_<size>_<overlap>_<hash do modelo>` com índice HNSW por cosseno. Um índice com trechos que o corpus atual não produz é recusado (`index_stale`) em vez de medir algo velho.
+
+### 3. Golden set
+
+[`data/golden/cdc.yaml`](data/golden/cdc.yaml) tem 70 perguntas em quatro categorias, divididas em `dev` (ajuste) e `test` (números publicados):
+
+| Categoria | Perguntas | Meta | O que testa |
+|---|---:|---:|---|
+| `factual` | 28 | 40% | Resposta direta num artigo |
+| `multi_trecho` | 14 | 20% | Evidência espalhada por mais de um trecho |
+| `coloquial` | 18 | 25% | A mesma dúvida no jeito do WhatsApp, com erro de digitação |
+| `nao_respondivel` | 10 | 15% | O bot deve se recusar a responder |
+
+Cada pergunta traz resposta esperada, pontos-chave (para o juiz de cobertura) e a evidência **citada literalmente** no corpus:
+
+```yaml
+- id: q001
+  question: "Comprei um celular pela internet e me arrependi. Posso devolver?"
+  category: factual
+  answerable: true
+  key_points:
+    - "prazo de 7 dias para desistir"
+    - "contado da assinatura ou do recebimento do produto"
+    - "vale para contratação fora do estabelecimento comercial"
+  evidence:
+    - doc: cdc
+      quote: "O consumidor pode desistir do contrato, no prazo de 7 dias a contar de sua assinatura ou do ato de recebimento do produto ou serviço"
+  split: test
+  reviewed: false
+```
+
+`ragbench golden validate` localiza cada citação (exatamente uma ocorrência, ignorando diferenças de espaço) e grava os offsets. **Só perguntas revisadas por um humano** (`reviewed: true`) entram na medição; as 70 foram rascunhadas com ajuda de IA e aguardam essa revisão.
+
+### 4. Métricas de recuperação (sem modelo)
+
+Um trecho **cobre** uma evidência quando é do mesmo documento e se sobrepõe a pelo menos 50% dos caracteres dela. Evidência dividida entre dois trechos só conta se um deles, sozinho, passar do limiar.
+
+- **Evidence Recall@k:** evidências cobertas / evidências da pergunta.
+- **Hit@k:** alguma evidência coberta no top-k.
+- **MRR:** 1 / posição do primeiro trecho que cobre alguma evidência (0 se nenhum).
+
+Perguntas não respondíveis não têm evidência: ficam como "não se aplica", nunca como zero.
+
+### 5. Geração e juízes
+
+O prompt de geração (arquivo em `src/ragbench/prompts/`, parte do hash da medição) manda responder só com base nos trechos, citar `[n]`, tratar os trechos como **dados e não instruções** (defesa contra prompt injection no corpus) e, sem base suficiente, responder exatamente `Não encontrei essa informação na base.`
+
+Três juízes, com um modelo diferente do gerador:
+
+- **Fidelidade:** o juiz quebra a resposta em afirmações atômicas e marca cada uma como sustentada ou não pelos trechos recuperados. Nota = sustentadas / afirmações.
+- **Cobertura:** um veredito por ponto-chave, na ordem; veredito com contagem diferente é inválido. Nota = cobertos / pontos-chave.
+- **Abstenção:** a frase exata é abstenção sem chamar o modelo; qualquer outra resposta vai a um juiz booleano. Em pergunta não respondível conta a abstenção correta; em pergunta respondível, a abstenção indevida é reportada à parte.
+
+A **nota de qualidade** de uma pergunta é a média de fidelidade e cobertura (respondível) ou a abstenção correta (não respondível); a de uma configuração é a média sobre as perguntas. Um teste de ponta a ponta garante que um bot que se recusa a responder tudo **não** tira nota alta.
+
+### 6. A grade em dois estágios
+
+[`experiments/grid.yaml`](experiments/grid.yaml) cruza tamanho do trecho (500, 1000) × sobreposição (0, 200) × top-k (3, 5): oito configurações sobre quatro índices.
+
+```mermaid
+flowchart TD
+    A[8 configurações<br/>tamanho × sobreposição × top-k] --> B[Estágio 1: recuperação<br/>todas as configurações, sem modelo]
+    B --> C[Shortlist: as 4 melhores<br/>por recall no dev]
+    C --> D[Estimativa de chamadas<br/>recusa acima do orçamento]
+    D --> E[Estágio 2: geração e 3 juízes<br/>4 chamadas por pergunta, no test]
+    E --> F[summary.json<br/>médias, IC 95%, ranking]
+```
+
+A shortlist é escolhida no `dev` e medida no `test`, para que a escolha não contamine o número publicado.
+
+### 7. Estatística
+
+Toda média sai com IC de 95% por bootstrap percentil (1000 reamostragens, semente fixa). A 1ª e a 2ª colocadas são comparadas **de forma pareada**, pergunta a pergunta; se o intervalo da diferença incluir zero, o resultado é **"empate técnico"**, nunca "venceu". Erros de geração ou de juiz ficam no denominador, numa coluna própria, e acima de 5% a configuração é sinalizada.
+
+### 8. Relatório
+
+`ragbench report runs/<id>` gera, só a partir dos arquivos da execução:
+
+- `site/index.html`: resumo (vencedora ou empate técnico, com o intervalo pareado), qualidade por configuração com barras de erro, recall@k, Pareto qualidade × custo, quebra por categoria, divergências entre as duas melhores com a **evidência destacada** nos trechos, confiabilidade do juiz e manifesto;
+- `site/playground.html`: todas as perguntas avaliadas com a resposta de cada configuração;
+- `site/summary.md` e `site/quality.svg`: a versão curta para o comentário de PR e para este README.
+
+Tudo em PT-BR (vírgula decimal, intervalos como `0,62 [0,50; 0,88]`), sem JavaScript.
 
 ## Resultados
 
@@ -29,7 +220,9 @@ O caso de uso é um **chatbot de atendimento em português**, como os que vão p
 - **Achados:** qual configuração venceu, ou entre quais houve empate técnico, e por quê (categoria por categoria).
 - **Concordância do juiz:** concordância e κ de Cohen entre o juiz e rótulos humanos cegos, por tipo de decisão.
 
-## Como rodar
+Nenhum número aqui será preenchido com dados de teste, perguntas não revisadas ou o split `dev`.
+
+## Início rápido
 
 Pré-requisitos: [uv](https://docs.astral.sh/uv/), Docker e uma chave gratuita da Gemini API ([Google AI Studio](https://aistudio.google.com/)). No plano gratuito, o Google pode usar o conteúdo enviado para melhorar seus produtos; o corpus é legislação pública e o golden set não tem dados pessoais.
 
@@ -56,6 +249,48 @@ uv run ragbench report runs/<id>                       # abra site/index.html no
 - Validação do juiz: `uv run ragbench run experiments/grid.yaml --split dev`, `uv run ragbench judge sample runs/<id> --n 40`, rotule a coluna `human` de `data/human_labels/pending.csv` e rode `uv run ragbench judge agreement`.
 - Codespaces: o `.devcontainer/` instala tudo; cadastre `LLM_API_KEY` e `RAGBENCH_API_TOKEN` como secrets do Codespaces e mantenha a porta 8000 privada.
 
+Outro provedor compatível com OpenAI (OpenAI, Ollama em `/v1`) funciona trocando `LLM_BASE_URL` e os modelos; nenhum código muda.
+
+## Referência da CLI
+
+| Comando | O que faz |
+|---|---|
+| `ragbench ingest --dry-run` | Documentos, caracteres e trechos por (tamanho, sobreposição) |
+| `ragbench index --chunk-size N --overlap N [--reset]` | Corta, gera embeddings (com cache) e grava um índice no pgvector |
+| `ragbench index-grid experiments/grid.yaml` | Constrói os índices que faltam para a grade (idempotente) |
+| `ragbench ask "pergunta" [--top-k 5]` | Responde uma pergunta e mostra os trechos usados, com offsets e score |
+| `ragbench golden validate` / `golden stats` | Localiza as evidências; contagens por categoria, split e revisão |
+| `ragbench run <grade> [--stage retrieval] [--split] [--limit] [--max-calls] [--stop-at-budget] [--resume ID \| --continue]` | Executa a grade; retomável |
+| `ragbench report runs/<id> [--for-pages]` | Gera o site; `--for-pages` recusa execução que não pode ser publicada |
+| `ragbench compare runs/<pr> --base runs/<main>` | Comentário de PR: diferença pareada só entre execuções comparáveis |
+| `ragbench judge sample` / `judge agreement` | Amostra cega para rótulo humano; concordância e κ de Cohen |
+
+Códigos de saída do `run`: 0 completa, 3 parou no orçamento (`budget_reached`, retomável), 4 parou por provedor falhando (disjuntor). Toda falha é um código (`golden_empty`, `budget_exceeded`, `run_mismatch`, `index_stale`, `llm_rate_limited`, `judge_invalid_json`, `db_unreachable`...), nunca o texto do provedor, que pode ecoar a entrada.
+
+## API e playground
+
+`uv run uvicorn ragbench.api:app` sobe uma API FastAPI em 127.0.0.1:8000.
+
+| Rota | O que faz |
+|---|---|
+| `POST /ask` | `{question, chunk_size, overlap, top_k, evaluate}` → resposta, citações, modelo, trechos com offsets e, com `evaluate`, abstenção e fidelidade julgadas na hora |
+| `GET /runs`, `GET /runs/{id}` | Execuções, com manifesto e resumo |
+| `GET /`, `POST /` | Playground em formulário: pergunta, configuração da grade, resposta, trechos e notas do juiz |
+| `/site/` | O relatório gerado |
+
+As rotas que chamam modelo exigem `RAGBENCH_API_TOKEN` (`Authorization: Bearer`, ou o campo do formulário) e recusam com 401 **antes** de qualquer chamada; requisições de outro site são recusadas com 403, para que uma página aberta no navegador não gaste a chave. A saída do modelo é renderizada como texto escapado, nunca como HTML. A mesma imagem (`Dockerfile`) roda no Railway, só em produção (ADR 0012).
+
+## Arquivos de uma execução
+
+Cada execução escreve uma vez em `runs/<AAAAMMDDTHHMMSSZ>-<nome>/` (fora do git), e nada mais edita esses arquivos:
+
+| Arquivo | Conteúdo |
+|---|---|
+| `manifest.json` | `METRICS_VERSION`, hash da grade, **hash da medição** (prompts, limiares, modelo juiz, perguntas), modelos, versões de bibliotecas, semente e uma sessão por início/retomada (commit, árvore suja, chamadas, status) |
+| `retrieval.jsonl` | Por (configuração, pergunta): trechos recuperados com offsets e score, Recall@k, Hit@k e MRR |
+| `results.jsonl` | Por (configuração, pergunta) da shortlist: resposta, citações, tokens, latência, vereditos e notas dos juízes, erros por métrica |
+| `summary.json` | Médias com n e erros, por categoria, métricas operacionais (tokens, custo, latência p50/p95) e o ranking com intervalos. Sem datas, para ser determinístico |
+
 ## Regras da medição
 
 - Ajuste no `dev`, publique no `test`; olhar falhas do `test` para mexer em prompt é vazamento.
@@ -63,8 +298,97 @@ uv run ragbench report runs/<id>                       # abra site/index.html no
 - Nenhuma nota sem IC 95%; diferença cujo intervalo pareado inclui zero é "empate técnico".
 - O juiz nunca é o gerador; erros do juiz ou da geração ficam no denominador, numa coluna própria, e acima de 5% a configuração é sinalizada.
 - Execuções são imutáveis; o relatório é gerado só a partir dos arquivos da execução.
+- Mudou algo que pode mover um número (chunker, prompt, juiz, métrica, limiar)? A `METRICS_VERSION` sobe e a mudança entra no [measurement changelog](#measurement-changelog); o gate T3 recusa o contrário.
 
 Detalhes em [`docs/SPEC.md`](docs/SPEC.md), nas decisões de [`docs/adr/`](docs/adr/) e nas regras de [`AGENTS.md`](AGENTS.md).
+
+## Engenharia e qualidade
+
+O projeto foi desenvolvido com um fluxo explícito, descrito em [`AGENTS.md`](AGENTS.md): plano antes do código, cenários BDD (Dado / Quando / Então) antes dos testes, TDD (Red → Green → Refactor), branch a partir de `development` e promoção para `main` só por PR.
+
+**Níveis de mudança e gates.** Cada mudança é classificada pelo que pode afetar, e `uv run gate --tier <T>` roda exatamente os gates daquele nível, localmente e no CI:
+
+| Nível | Mudança | Gates |
+|---|---|---|
+| T0 | Documentação | guards estáticos |
+| T1 | Visual (templates, CSS, texto) | + ruff, mypy strict, testes dos templates do relatório |
+| T2 | Comportamento que não move nota (CLI, API, caches) | + testes unitários afetados (`pytest-testmon`) |
+| T3 | Medição (chunker, prompts, juízes, métricas) | + suíte unitária inteira, integração, eval smoke e o passo `metrics-version` |
+| T4 | Workflows, segredos, dependências, schema | + `actionlint`, `pip-audit` |
+
+**Testes.** 307 testes coletados: 297 unitários (sem rede: um guard de socket falha qualquer teste que abra conexão; usam `FakeLLM`, `FakeEmbedder` e `MemoryStore`), 8 de integração (pgvector real e o modelo e5) e 2 de avaliação com modelos reais. Testes de propriedade com `hypothesis` para os chunkers, a sobreposição de offsets e o bootstrap; testes de valor conhecido para Recall@k, MRR, κ de Cohen e a nota de qualidade.
+
+**Guards estáticos** (`tests/quality/`), regras do projeto que viram teste:
+
+- nenhum arquivo `.py` acima de 300 linhas;
+- `report` não importa runner, cliente LLM nem banco;
+- `psycopg` só em `store/pgvector.py`; SDK da OpenAI só em `llm.py` e `embeddings.py`;
+- `|safe` e `Markup` só nos lugares permitidos (hoje, nenhum);
+- workflows com ações fixadas por SHA, permissões mínimas por job, sem `pull_request_target`, Pages só atrás de um ambiente com aprovação.
+
+**CI/CD** (GitHub Actions, construídos e verificados estaticamente; ainda não rodaram):
+
+- `ci.yml`: gate T2 e a suíte de integração com pgvector como service container;
+- `eval-smoke.yml`: no PR para `main`, o smoke de 15 perguntas no código do PR e no da `main`, e um comentário com a diferença pareada;
+- `eval-full.yml`: a grade completa, retomável dia a dia dentro da cota gratuita, e a publicação no GitHub Pages só por acionamento manual.
+
+## Segurança
+
+- **Segredos só por variável de ambiente**, validados no boot; a chave nunca aparece em log, manifesto ou traceback.
+- **Guard do banco:** toda conexão passa por `ragbench.store.guard`, que só aceita `localhost` e o serviço do CI, a menos que `RAGBENCH_ALLOW_DB_HOST` **nomeie** o host; a ferramenta só cria, lê ou apaga tabelas `rb_*`.
+- **Corpus e saída do modelo são texto não confiável:** o prompt delimita os trechos, o Jinja2 escapa tudo e o playground mostra a resposta como texto.
+- **Só corpus público é publicado:** `SOURCES.md` declara `public: true|false`, e `report --for-pages` recusa o resto.
+- Achados em aberto ficam em [`docs/security-backlog.md`](docs/security-backlog.md).
+
+## Estrutura do repositório
+
+```
+rag-bench/
+├── data/
+│   ├── corpus/            # cdc.txt + SOURCES.md (origem, licença, public: true)
+│   ├── golden/            # cdc.yaml (70 perguntas) + offsets das evidências
+│   └── human_labels/      # rótulos humanos para validar o juiz
+├── experiments/
+│   ├── grid.yaml          # a grade principal
+│   └── smoke.yaml         # o eval smoke: 15 perguntas dev, configuração padrão
+├── src/ragbench/
+│   ├── ingest.py, chunking.py
+│   ├── embeddings.py, retrieval.py, store/   # protocolo, pgvector, memória, guard
+│   ├── llm.py, prompts/, generate.py
+│   ├── golden.py, golden_cli.py
+│   ├── metrics/           # retrieval, judge, stats, quality, aggregate, agreement
+│   ├── runner/            # stage1, units, manifest
+│   ├── labels.py, judge_cli.py
+│   ├── report/            # modelo de visão, gráficos SVG, publicação, comparação, templates
+│   ├── api/               # FastAPI + playground
+│   ├── cli.py, gate.py, version_check.py
+│   └── config.py, errors.py, factory.py, runfiles.py
+├── tests/                 # unit, integration, eval, quality (guards)
+├── docs/                  # SPEC, ADRs, documentos do sistema
+├── .github/workflows/     # ci, eval-smoke, eval-full
+├── docker-compose.yml     # Postgres 17 + pgvector local
+├── Dockerfile             # a API (Railway)
+└── .devcontainer/         # Codespaces
+```
+
+## Documentação e decisões
+
+A especificação completa está em [`docs/SPEC.md`](docs/SPEC.md); cada área tem um documento em [`docs/system/`](docs/system/) (em inglês), e cada decisão que mudou o plano virou um ADR:
+
+| ADR | Decisão |
+|---|---|
+| [0001](docs/adr/0001-normalisation-and-fixed-chunking.md) | Normalização do texto e o `FixedChunker` |
+| [0002](docs/adr/0002-free-tier-infrastructure.md) | Infraestrutura no plano gratuito |
+| [0003](docs/adr/0003-embeddings-and-vector-search.md) | Embeddings e5 e busca vetorial com HNSW |
+| [0004](docs/adr/0004-generation-prompt-and-llm-client.md) | Prompt de geração e o cliente LLM único |
+| [0005](docs/adr/0005-llm-provider-after-github-models.md) | Gemini API depois da descontinuação do GitHub Models |
+| [0006](docs/adr/0006-golden-set-schema.md) | Schema do golden set e localização de evidências |
+| [0007](docs/adr/0007-metrics-and-judges.md) | Métricas de recuperação, juízes e `METRICS_VERSION` |
+| [0008](docs/adr/0008-runner-resume-budget-and-aggregation.md) | Runner, retomada, orçamento e agregação |
+| [0009](docs/adr/0009-statistics-quality-score-and-report.md) | Estatística, nota de qualidade e relatório |
+| [0010](docs/adr/0010-judge-validation.md) | Validação do juiz contra rótulos humanos |
+| [0011](docs/adr/0011-evaluation-workflows-and-publishing.md) | Workflows de avaliação e publicação |
+| [0012](docs/adr/0012-hosted-api-on-railway.md) | API hospedada no Railway |
 
 ## Limitações
 
@@ -77,12 +401,19 @@ Detalhes em [`docs/SPEC.md`](docs/SPEC.md), nas decisões de [`docs/adr/`](docs/
 
 - GitHub Action reutilizável para qualquer chatbot avaliar a si mesmo em cada PR.
 - Gerador de variações coloquiais (estilo WhatsApp) para revisão humana.
-- Novas dimensões da grade: busca híbrida, reranker e comparação de geradores por custo por resposta correta.
+- Novas dimensões da grade: chunker estrutural (um trecho por artigo), busca híbrida, reranker e comparação de geradores por custo por resposta correta.
 - Relatório em PDF, sem jargão, para o cliente final.
 
 ## In English
 
-rag-bench is a measuring stick for retrieval-augmented generation on a Brazilian Portuguese customer-support use case. It scores retrieval deterministically (Recall@k, Hit@k, MRR against human-located evidence), scores answers with an LLM judge that is validated against blind human labels (agreement and Cohen's kappa), and compares configurations (chunk size, overlap, top-k) with 95% bootstrap intervals: a difference whose paired interval includes zero is reported as a tie. No results are published yet: the golden set awaits human review. Run it with `uv sync`, `docker compose up -d` and `uv run ragbench run experiments/grid.yaml`; see "Como rodar" above. A technical demo, not legal advice.
+rag-bench is a portfolio project: a measuring stick for retrieval-augmented generation on a Brazilian Portuguese customer-support use case, built to show the full RAG cycle, rigorous evaluation (including evaluating the evaluator) and engineering that protects the number.
+
+- **Retrieval** is scored deterministically (Evidence Recall@k, Hit@k, MRR) by character-offset overlap with human-located evidence; no model involved.
+- **Answers** are scored by LLM judges (faithfulness, key-point coverage, abstention) that answer Pydantic-validated JSON, use a model other than the generator, and are themselves checked against blind human labels (agreement and Cohen's kappa).
+- **Configurations** (chunk size, overlap, top-k) run in a two-stage grid: retrieval for all, generation and judging for a shortlist chosen on `dev` and measured on `test`. Every mean carries a 95% bootstrap interval; a difference whose paired interval includes zero is reported as a tie.
+- **Engineering:** one OpenAI-compatible client (content-addressed cache, bounded retries, budget, circuit breaker, error codes), pgvector with HNSW, a resumable runner with immutable run files, a static no-JavaScript report, a token-gated FastAPI playground, tiered quality gates, and static guards that turn each measurement rule into a failing test.
+
+No results are published yet: the golden set awaits human review. Run it with `uv sync`, `docker compose up -d` and `uv run ragbench run experiments/grid.yaml`; see "Início rápido" above. A technical demo, not legal advice.
 
 ## Desenvolvimento
 
@@ -107,6 +438,7 @@ uv run pytest -m integration   # pgvector + e5 (docker compose up -d antes)
 - Fase 10: workflows `eval-smoke` (smoke de 15 perguntas `dev` no código do PR e da `main`, com comentário no PR) e `eval-full` (grade completa retomável dia a dia, publicação no Pages só manual, com checagem de publicação e ambiente `github-pages`); `ragbench compare`, `ragbench report --for-pages`, `ragbench run --continue`. Construídos e checados estaticamente; ainda não rodaram (dependem de cobrança do GitHub, do secret `LLM_API_KEY` e do golden set revisado).
 - Fase 11: README completo (problema, como funciona, como rodar, regras da medição, limitações, próximos passos, resumo em inglês); resultados marcados como pendentes até a revisão do golden set e a primeira grade completa.
 - API hospedada no Railway (só produção), fechada por `RAGBENCH_API_TOKEN`; `ragbench index-grid` constrói os índices da grade; `Dockerfile` da API.
+- README de vitrine do portfólio: destaques técnicos, arquitetura com diagramas, passo a passo da medição, referência da CLI e da API, arquivos de uma execução, engenharia e qualidade, segurança e índice dos ADRs.
 
 ## Measurement changelog
 
