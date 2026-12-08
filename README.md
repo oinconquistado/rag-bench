@@ -460,6 +460,7 @@ O código é distribuído sob a [licença MIT](LICENSE). O corpus de exemplo nã
 - Railway em operação manual: sem deploy automático nem agendamento; a API dorme quando ociosa e os índices são construídos uma vez por deploy (pré-deploy), para acordar rápido (ADR 0013).
 - Página `/upload` para medir um documento do usuário (ADR 0014): até 50 KB e 5 perguntas com evidência; Recall@k, Hit@k e MRR com IC 95% em todas as configurações da grade, sem chamar modelo, e geração com juiz (fidelidade, abstenção, qualidade) na configuração escolhida, dentro do limite de chamadas. Sem estado: nada vai para `runs/`, para o banco ou para o relatório.
 - Modelos só remotos: sem suporte a LLM local; `LLM_BASE_URL` e `LLM_API_KEY` são obrigatórias para chamar um modelo, e a API sem a chave mostra as páginas e recusa perguntas com `config_missing`.
+- Visual do playground e de `/upload` refeito a partir do design no canvas: paleta clara e escura, fontes do design (Montserrat, IBM Plex, Lora) empacotadas e servidas pela própria API em `/static/`, e chave de tema com ícones Tabler que lembra a escolha no navegador (ADR 0015).
 
 ## Measurement changelog
 
