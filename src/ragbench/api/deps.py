@@ -26,6 +26,7 @@ STATUS = {
     "index_stale": 409,
     "run_not_found": 404,
     "site_not_found": 404,
+    "static_not_found": 404,
     "db_unreachable": 503,
     "db_target_refused": 503,
     "budget_exceeded": 400,
