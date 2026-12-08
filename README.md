@@ -288,6 +288,7 @@ Códigos de saída do `run`: 0 completa, 3 parou no orçamento (`budget_reached`
 | `GET /`, `POST /` | Playground em formulário: pergunta, configuração da grade, resposta, trechos e notas do juiz |
 | `/site/` | O relatório publicado pelo job de avaliação (lido do Postgres, CSP sem script) |
 | `GET /upload`, `POST /upload` | Medir um documento seu: envie um `.md`, `.txt` ou `.html` (até 50 KB) com até 5 perguntas e as evidências copiadas do texto; recuperação em todas as configurações, sem custo, e geração com juiz na configuração escolhida. Nada é guardado nem entra no relatório (ADR 0014) |
+| `GET /static/{nome}` | As fontes e o script de tema das páginas, empacotados no app; só nomes exatos `.woff2` e `.js` (ADR 0015) |
 
 As rotas que chamam modelo exigem `RAGBENCH_API_TOKEN` (`Authorization: Bearer`, ou o campo do formulário) e recusam com 401 **antes** de qualquer chamada; requisições de outro site são recusadas com 403, para que uma página aberta no navegador não gaste a chave. A saída do modelo é renderizada como texto escapado, nunca como HTML. A mesma imagem (`Dockerfile`) roda no Railway, só em produção (ADR 0012, ADR 0013).
 
@@ -346,7 +347,7 @@ O projeto foi desenvolvido com um fluxo explícito, descrito em [`AGENTS.md`](AG
 
 - **Segredos só por variável de ambiente**, validados no boot; a chave nunca aparece em log, manifesto ou traceback.
 - **Guard do banco:** toda conexão passa por `ragbench.store.guard`, que só aceita `localhost` e o host `postgres`, a menos que `RAGBENCH_ALLOW_DB_HOST` **nomeie** o host; a ferramenta só cria, lê ou apaga tabelas `rb_*`.
-- **Corpus e saída do modelo são texto não confiável:** o prompt delimita os trechos, o Jinja2 escapa tudo e o playground mostra a resposta como texto.
+- **Corpus e saída do modelo são texto não confiável:** o prompt delimita os trechos, o Jinja2 escapa tudo e o playground mostra a resposta como texto. As páginas da API só carregam fontes e script do próprio site (`font-src 'self'; script-src 'self'`), nada de terceiros (ADR 0015).
 - **Só corpus público é publicado:** `SOURCES.md` declara `public: true|false`, e o job de avaliação e `report --for-pages` recusam o resto.
 - Achados em aberto ficam em [`docs/security-backlog.md`](docs/security-backlog.md).
 
@@ -400,6 +401,7 @@ A especificação completa está em [`docs/SPEC.md`](docs/SPEC.md); cada área t
 | [0012](docs/adr/0012-hosted-api-on-railway.md) | API hospedada no Railway |
 | [0013](docs/adr/0013-ci-and-evaluation-on-railway.md) | CI, avaliação agendada e relatório no Railway |
 | [0014](docs/adr/0014-measuring-an-uploaded-document.md) | Medir um documento enviado pelo usuário |
+| [0015](docs/adr/0015-self-hosted-fonts-and-theme-script.md) | Fontes e script de tema servidos pela própria API |
 
 ## Limitações
 
