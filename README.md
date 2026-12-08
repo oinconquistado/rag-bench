@@ -258,7 +258,7 @@ uv run ragbench report runs/<id>                       # abra site/index.html no
 - Validação do juiz: `uv run ragbench run experiments/grid.yaml --split dev`, `uv run ragbench judge sample runs/<id> --n 40`, rotule a coluna `human` de `data/human_labels/pending.csv` e rode `uv run ragbench judge agreement`.
 - Codespaces: o `.devcontainer/` instala tudo; cadastre `LLM_API_KEY` e `RAGBENCH_API_TOKEN` como secrets do Codespaces e mantenha a porta 8000 privada.
 
-Outro provedor compatível com OpenAI (OpenAI, Ollama em `/v1`) funciona trocando `LLM_BASE_URL` e os modelos; nenhum código muda.
+Outro provedor remoto compatível com OpenAI (como a OpenAI) funciona trocando `LLM_BASE_URL`, a chave e os modelos; nenhum código muda. Não há LLM local: `LLM_BASE_URL` e `LLM_API_KEY` são obrigatórias para chamar um modelo.
 
 ## Referência da CLI
 
@@ -456,6 +456,7 @@ O código é distribuído sob a [licença MIT](LICENSE). O corpus de exemplo nã
 - Licença MIT para o código (`LICENSE`); o corpus mantém os próprios termos.
 - CI/CD do GitHub Actions removido (a conta bloqueada por cobrança recusava todo job); no lugar, no Railway: o gate T2 no build da imagem, deploy manual, o serviço `eval` com `ragbench eval-job` (desligado até o dono definir orçamento) e o relatório publicado no Postgres e servido pela API em `/site/` (ADR 0013).
 - Railway em operação manual: sem deploy automático nem agendamento; a API dorme quando ociosa e os índices são construídos uma vez por deploy (pré-deploy), para acordar rápido (ADR 0013).
+- Modelos só remotos: sem suporte a LLM local; `LLM_BASE_URL` e `LLM_API_KEY` são obrigatórias para chamar um modelo, e a API sem a chave mostra as páginas e recusa perguntas com `config_missing`.
 
 ## Measurement changelog
 

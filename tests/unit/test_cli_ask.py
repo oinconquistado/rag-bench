@@ -29,7 +29,7 @@ def test_ask_from_the_command_line(tmp_path: Path, monkeypatch: pytest.MonkeyPat
         factory, "llm_client", lambda settings: LLMClient(backend, tmp_path / "llm.sqlite")
     )
     for name, value in {"EMBED_MODEL": "fake-embedder", "GEN_MODEL": "gen",
-                        "LLM_BASE_URL": "http://localhost:11434/v1"}.items():  # fmt: skip
+                        "LLM_BASE_URL": "https://llm.example/v1"}.items():  # fmt: skip
         monkeypatch.setenv(name, value)
 
     result = CliRunner().invoke(
@@ -58,7 +58,8 @@ def test_ask_on_an_index_never_built_exits_with_the_code_only(
     monkeypatch.setattr(factory, "open_store", lambda settings: MemoryStore())
     monkeypatch.setattr(factory, "base_embedder", lambda settings, spec=None: FakeEmbedder())
     monkeypatch.setenv("GEN_MODEL", "gen")
-    monkeypatch.setenv("LLM_BASE_URL", "http://localhost:11434/v1")
+    monkeypatch.setenv("LLM_BASE_URL", "https://llm.example/v1")
+    monkeypatch.setenv("LLM_API_KEY", "a-test-key")
     result = CliRunner().invoke(cli.app, ["ask", "posso devolver?", "--cache", str(tmp_path / "e")])
     assert result.exit_code == 1
     assert "index_missing" in result.output
@@ -71,3 +72,14 @@ def test_missing_llm_settings_are_named(monkeypatch: pytest.MonkeyPatch) -> None
         factory.llm_client(Settings(_env_file=None))  # type: ignore[call-arg]
     assert raised.value.code == "config_missing"
     assert "LLM_BASE_URL" in str(raised.value)
+
+
+def test_a_model_client_needs_its_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Models are remote only: a base URL without a key is refused, never sent a dummy key."""
+    monkeypatch.setenv("LLM_BASE_URL", "https://llm.example/v1")
+    monkeypatch.delenv("LLM_API_KEY", raising=False)
+    with pytest.raises(factory.MissingSetting) as raised:
+        factory.llm_client(Settings(_env_file=None))  # type: ignore[call-arg]
+    assert raised.value.code == "config_missing"
+    assert "LLM_API_KEY" in str(raised.value)
+    assert "LLM_BASE_URL" not in str(raised.value)

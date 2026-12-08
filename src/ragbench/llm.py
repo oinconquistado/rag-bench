@@ -2,7 +2,7 @@
 
 It owns the content-addressed response cache, bounded retries with exponential backoff
 (honouring Retry-After), a concurrency semaphore, token counts and latency. Providers
-(Gemini, OpenAI, Ollama, any OpenAI-compatible API) differ only by base URL.
+(Gemini, OpenAI, any remote OpenAI-compatible API) differ only by base URL and key.
 """
 
 import hashlib
