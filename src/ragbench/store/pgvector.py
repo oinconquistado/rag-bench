@@ -1,10 +1,9 @@
-"""pgvector store: one `rb_*` table per IndexConfig, HNSW index, cosine distance; and the
-published report (`rb_site`).
+"""pgvector store: one `rb_*` table per IndexConfig, HNSW index, cosine distance.
 
 Every connection goes through `check_database_url` first (ragbench.store.guard).
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 
 import numpy as np
 import psycopg
@@ -17,7 +16,6 @@ from ragbench.config import IndexConfig
 from ragbench.errors import RagbenchError
 from ragbench.store.base import IndexMissing, ScoredChunk
 from ragbench.store.guard import check_database_url, check_table_name
-from ragbench.store.site import SITE_TABLE
 
 CONNECT_TIMEOUT_SECONDS = 5
 HNSW_EF_SEARCH = 400  # >= the largest table we search, so HNSW returns the exact top-k
@@ -30,31 +28,6 @@ def _connect(url: str) -> psycopg.Connection[TupleRow]:
     except psycopg.OperationalError:
         raise RagbenchError("db_unreachable", "is `docker compose up -d` running?") from None
     return conn
-
-
-class PgSiteStore:
-    def __init__(self, url: str) -> None:
-        self._conn = _connect(url)
-        self._table = sql.Identifier(SITE_TABLE)
-        self._conn.execute(
-            sql.SQL(
-                "CREATE TABLE IF NOT EXISTS {} (path text PRIMARY KEY, body bytea NOT NULL)"
-            ).format(self._table)
-        )
-
-    def replace(self, files: Mapping[str, bytes]) -> None:
-        with self._conn.transaction(), self._conn.cursor() as cur:
-            cur.execute(sql.SQL("DELETE FROM {}").format(self._table))
-            cur.executemany(
-                sql.SQL("INSERT INTO {} (path, body) VALUES (%s, %s)").format(self._table),
-                sorted(files.items()),
-            )
-
-    def get(self, path: str) -> bytes | None:
-        row = self._conn.execute(
-            sql.SQL("SELECT body FROM {} WHERE path = %s").format(self._table), (path,)
-        ).fetchone()
-        return bytes(row[0]) if row else None
 
 
 class PgVectorStore:

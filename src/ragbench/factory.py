@@ -7,8 +7,7 @@ from ragbench.embeddings import CachedEmbedder, Embedder, LocalE5, OpenAICompatE
 from ragbench.errors import RagbenchError
 from ragbench.llm import LLMClient, OpenAIChatBackend
 from ragbench.store.base import VectorStore
-from ragbench.store.pgvector import PgSiteStore, PgVectorStore
-from ragbench.store.site import SiteStore
+from ragbench.store.pgvector import PgVectorStore
 
 EMBEDDING_CACHE = Path(".cache/embeddings.sqlite")
 
@@ -41,10 +40,6 @@ def embedder(
 
 def open_store(settings: Settings) -> VectorStore:
     return PgVectorStore(settings.database_url)
-
-
-def open_site_store(settings: Settings) -> SiteStore:
-    return PgSiteStore(settings.database_url)
 
 
 def llm_client(
