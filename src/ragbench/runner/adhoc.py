@@ -27,6 +27,8 @@ from ragbench.store.memory import MemoryStore
 
 DOC_ID = "documento"  # never the file's name: it is user text and reaches the prompt
 CALLS_PER_QUESTION = 3  # generation, abstention and faithfulness judges (first attempts)
+MAX_QUESTION_CHARS = 1000  # as POST /ask: the question and its evidence reach paid prompts
+MAX_EVIDENCE_CHARS = 2000
 RETRIEVAL_METRICS = ("recall", "hit", "mrr")
 
 
@@ -92,7 +94,9 @@ def _as_questions(questions: Sequence[AdhocQuestion], doc: Document) -> list[Que
         raise UploadRejected("upload_invalid")
     golden = []
     for n, q in enumerate(questions, 1):
-        if not q.text.strip():
+        if not q.text.strip() or len(q.text) > MAX_QUESTION_CHARS:
+            raise UploadRejected("upload_invalid", n)
+        if len(q.evidence) > MAX_EVIDENCE_CHARS:
             raise UploadRejected("upload_invalid", n)
         evidence = [Evidence(doc=DOC_ID, quote=q.evidence)] if q.evidence.strip() else []
         golden.append(
@@ -167,4 +171,6 @@ def _generation(
 
 
 def _mean(rows: Sequence[Mapping[str, Any]], metric: str, seed: int) -> Interval | None:
-    return bootstrap([r["scores"][metric] for r in rows if r["scores"][metric] is not None], seed)
+    """A failed generation's row holds only the question's applicable metrics."""
+    values = [r["scores"].get(metric) for r in rows]
+    return bootstrap([v for v in values if v is not None], seed)

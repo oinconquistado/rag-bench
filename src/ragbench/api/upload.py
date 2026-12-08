@@ -16,6 +16,8 @@ from ragbench.config import GridConfig, Settings, load_grid
 from ragbench.errors import RagbenchError
 from ragbench.runner.adhoc import (
     CALLS_PER_QUESTION,
+    MAX_EVIDENCE_CHARS,
+    MAX_QUESTION_CHARS,
     AdhocQuestion,
     UploadRejected,
     measure,
@@ -56,6 +58,8 @@ def _page(
         generator=grid.generator.model,
         judge=grid.judge.model,
         calls_per_question=CALLS_PER_QUESTION,
+        max_question=MAX_QUESTION_CHARS,
+        max_evidence=MAX_EVIDENCE_CHARS,
         max_calls=grid.limits.max_calls,
         error=error.code if error else None,
         error_question=getattr(error, "question", None),

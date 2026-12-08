@@ -31,14 +31,15 @@
 } %}
 <h1>rag-bench · medir um documento</h1>
 <p class="note"><a href="/">← playground do CDC</a></p>
-<p class="note">Envie um documento seu e escreva perguntas sobre ele. Para cada pergunta, cole o trecho do documento que a responde (a evidência); deixe a evidência vazia se o documento não responde, e o bot deveria se abster. A recuperação é medida em todas as configurações da grade, sem chamar modelo. A geração e o juiz rodam só na configuração que você escolher. Nada é guardado: o documento é processado nesta requisição e descartado.</p>
+<p class="note">Envie um documento seu e escreva perguntas sobre ele. Para cada pergunta, cole o trecho do documento que a responde (a evidência); deixe a evidência vazia se o documento não responde, e o bot deveria se abster. A recuperação é medida em todas as configurações da grade, sem chamar modelo. A geração e o juiz rodam só na configuração que você escolher.</p>
+<p class="note">O documento não é guardado nem publicado: é processado nesta requisição e descartado. Ao gerar, as perguntas e os trechos recuperados vão ao provedor do modelo, e as respostas ficam no cache do servidor até o próximo deploy.</p>
 <form method="post" action="/upload" enctype="multipart/form-data">
   <p><label>Documento (.md, .txt ou .html, UTF-8, até {{ limits.max_bytes // 1000 }} KB)
     <input type="file" name="file" accept=".md,.txt,.html,.htm" required></label></p>
   {% for n in range(1, limits.max_questions + 1) %}{% set q = questions[n - 1] if questions|length >= n else none %}
   <fieldset><legend>Pergunta {{ n }}</legend>
-    <input type="text" name="q{{ n }}" maxlength="1000" value="{{ q.text if q else '' }}" placeholder="a pergunta">
-    <textarea name="e{{ n }}" maxlength="2000" placeholder="trecho de evidência copiado do documento (vazio: o documento não responde)">{{ q.evidence if q else '' }}</textarea>
+    <input type="text" name="q{{ n }}" maxlength="{{ max_question }}" value="{{ q.text if q else '' }}" placeholder="a pergunta">
+    <textarea name="e{{ n }}" maxlength="{{ max_evidence }}" placeholder="trecho de evidência copiado do documento (vazio: o documento não responde)">{{ q.evidence if q else '' }}</textarea>
   </fieldset>
   {% endfor %}
   <p><label>Gerar e julgar respostas com

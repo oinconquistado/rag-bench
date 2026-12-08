@@ -8,7 +8,8 @@ import pytest
 from ragbench.embeddings import CachedEmbedder
 from ragbench.errors import RagbenchError
 from ragbench.ingest import Document
-from ragbench.llm import LLMClient
+from ragbench.llm import ChatRequest, LLMClient, LLMError
+from ragbench.prompts import load
 from ragbench.runner.adhoc import DOC_ID, AdhocQuestion, UploadRejected, measure, read_upload
 from tests.fakes import FakeEmbedder, FakeLLM
 from tests.unit.runner.conftest import CORPUS, failing_after, make_grid, respond
@@ -147,6 +148,38 @@ def test_a_failing_provider_keeps_retrieval_and_answered_questions(tmp_path: Pat
     generation = result["generation"]
     assert generation["error"] == "llm_server_error"
     assert len(generation["rows"]) == 1
+
+
+def test_a_truncated_answer_is_a_counted_error(tmp_path: Path) -> None:
+    def truncating(request: ChatRequest) -> "str | LLMError":
+        if request.messages[0]["content"] == load("generate_system"):
+            return LLMError("llm_truncated")
+        return respond(request)
+
+    grid = make_grid(tmp_path)
+    cached, _ = embedder(tmp_path)
+    result = measure(DOC, [ANSWERABLE, UNANSWERABLE], grid, cached,
+                     client(tmp_path, FakeLLM(responder=truncating)),
+                     generate_with=grid.run_configs()[0].config_id)  # fmt: skip
+
+    generation = result["generation"]
+    assert generation["error"] is None
+    assert [r["generation"]["error"] for r in generation["rows"]] == ["llm_truncated"] * 2
+    assert generation["errors"] == 2
+    assert generation["quality"] is None
+
+
+@pytest.mark.parametrize(
+    "question", [AdhocQuestion("x" * 1001), AdhocQuestion("cabe?", "y" * 2001)]
+)
+def test_a_question_or_evidence_too_long_is_refused(
+    tmp_path: Path, question: AdhocQuestion
+) -> None:
+    cached, inner = embedder(tmp_path)
+    with pytest.raises(UploadRejected) as refused:
+        measure(DOC, [ANSWERABLE, question], make_grid(tmp_path), cached)
+    assert (refused.value.code, refused.value.question) == ("upload_invalid", 2)
+    assert inner.calls == []
 
 
 def test_a_text_upload_becomes_a_normalised_document() -> None:
