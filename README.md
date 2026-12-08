@@ -263,6 +263,8 @@ RAGBENCH_API_TOKEN=<uma senha que você inventa>
 
 ### Caminho A: Docker Compose
 
+Precisa do Docker com o Compose 2.24 ou mais novo (`docker compose version`).
+
 ```bash
 docker compose --profile app up --build
 ```
@@ -361,7 +363,7 @@ O projeto foi desenvolvido com um fluxo explícito, descrito em [`AGENTS.md`](AG
 | T3 | Medição (chunker, prompts, juízes, métricas) | + suíte unitária inteira, integração, eval smoke e o passo `metrics-version` |
 | T4 | Deploy, segredos, dependências, schema | + `pip-audit` |
 
-**Testes.** 316 testes coletados: 305 unitários (sem rede: um guard de socket falha qualquer teste que abra conexão; usam `FakeLLM`, `FakeEmbedder` e `MemoryStore`), 9 de integração (pgvector real e o modelo e5) e 2 de avaliação com modelos reais. Testes de propriedade com `hypothesis` para os chunkers, a sobreposição de offsets e o bootstrap; testes de valor conhecido para Recall@k, MRR, κ de Cohen e a nota de qualidade.
+**Testes.** 347 testes coletados: 337 unitários (sem rede: um guard de socket falha qualquer teste que abra conexão; usam `FakeLLM`, `FakeEmbedder` e `MemoryStore`), 8 de integração (pgvector real e o modelo e5) e 2 de avaliação com modelos reais. Testes de propriedade com `hypothesis` para os chunkers, a sobreposição de offsets e o bootstrap; testes de valor conhecido para Recall@k, MRR, κ de Cohen e a nota de qualidade.
 
 **Guards estáticos** (`tests/quality/`), regras do projeto que viram teste:
 
